@@ -207,7 +207,7 @@ STAY_COLORS = dict(primary_color_positive='#1a9850', primary_color_negative='#d7
 def plot_student(expl_adv, i, title=None, max_display=10):
     """Waterfall for one student. Green bars help staying, red bars push towards dropout."""
     # with _shap_style(**STAY_COLORS):
-    shap.plots.waterfall(expl_adv[i], max_display=max_display, show=False)
+    shap.plots.bar(expl_adv[i], max_display=max_display, show=False)
     plt.title(title or f'Student #{i}')
     plt.show()
 
