@@ -1,5 +1,25 @@
+# TODO
+
+## Juli
+- [ ] Create Interactable UI
+- [ ] Create documentation
+
+## Abdullah
+
+## Bohdan
+- [ ] What can the student do -> integrate future stage
+
+## Unassigned
+- [ ] Mentoring session 3
+  - Feedback form for our system
+- [ ] text explanations
 
 # Done
+- [ ] update dataset
+  - find out where we have that broken one
+  - Make sure this one is correct and check the feature name mappings
+  - make the new dataset run and compare results
+  
 - [ ] Make oneHot encoding
 - [ ] Take best of all notebooks
 - [ ] Put things into presentation
