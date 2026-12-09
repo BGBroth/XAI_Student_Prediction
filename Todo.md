@@ -5,7 +5,7 @@
 - [ ] Create documentation
 
 ## Abdullah
-
+- [ ] what has been done and what exactly are we trying ot build and what the user wants and what is the XAI level 
 ## Bohdan
 - [ ] What can the student do -> integrate future stage
 
