@@ -83,5 +83,3 @@ src/                     shared code: training, CIU helpers, coalitions, codeboo
 documentation/           decisions, findings and the frontend plan
 *.ipynb                  notebooks from the analysis phase
 ```
-
-The build plan for the app is in [documentation/frontend_plan.md](documentation/frontend_plan.md).
