@@ -33,7 +33,28 @@ scholarship = "Scholarship"
 
 [student]
 back = "← {risk} students"
-title = "Student #{id}"
+title = ":material/account_circle: Student #{id}"
+
+[student.tabs]
+why = "Why this risk?"
+help = "What can help?"
+next = "Next semester"
+
+[student.why]
+look_closer = "Look closer at"
+see_feature = "How does the outlook change with"
+hidden = "Personal details are not shown one by one."
+
+[student.help]
+intro = "Switch what the university can help with and see what changes."
+now = "Now"
+after = "With these changes"
+nothing_changed = "Switch something above to see the effect."
+
+[student.next]
+intro = "Which 1st-semester results bring this student to low risk? Each cell is one possible result."
+with_changes = "Includes the changes from **What can help?**"
+unavailable = "There is no 1st-semester data for this course, so no goal map can be shown."
 
 # ---- Risk groups ------------------------------------------------------------
 

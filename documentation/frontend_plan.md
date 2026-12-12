@@ -110,21 +110,26 @@ Ported and trimmed from `advisor_pipeline.py`, as one `Advisor` class (the app w
 - **Done:** high → Money (96) → student #90 → back to the filtered group; low risk shows strengths.
 
 ### 8. Page 3: Student – Why
-- Profile header: age, admission grade, programme, attendance, money status (no personal details).
-- Risk badge with historical rate.
-- **Actionable** container (Money) on top, **Context** container below, each as PI chart + sentences.
-- Click a coalition → feature PI inside it → pick a feature → traversal.
-- Same view for low-risk students, text phrased as "what keeps this student safe".
-- **Done when:** the full drill-down works for benchmark students 9, 380, 22.
+- Profile header: tinted risk card + four cards grouped like the CIU areas (Money, Prior education,
+  Age & entry route, Study programme). No personal details, no economy.
+- Three tabs: **Why this risk?**, **What can help?**, **Next semester**.
+- Why: **What you can work on** (Money) on top with best-case sentence, **Background** below, each as
+  PI chart + sentences. All CIU charts share one scale (importance 0..1) and one label width, so bars
+  can be compared across charts.
+- "Look closer at" pills → feature PI of that area (+ best case per feature for Money) → "How does the
+  outlook change with" pills → traversal. Personal background can't be opened.
+- Low-risk students get the same view; the sentences already read "helps this student".
+- **Done:** 380 (Money → Tuition → traversal: "No" in high risk, "Yes" reaches low risk), 22, 33, 9.
 
 ### 9. Student – What can help (what-if)
-- Three toggles: tuition up to date, debtor, scholarship.
-- Shows risk before → after and the updated Money/coalition explanation.
-- **Done when:** fixing tuition for student 380 visibly changes risk and explanation.
+- Three toggles (tuition paid, owes money, scholarship), starting at the student's real values.
+- "Now" and "With these changes" risk cards, then the Money feature chart for the changed student.
+- **Done:** 380 with tuition paid and no debt goes from High to Low risk.
 
 ### 10. Student – Next semester
-- Goal map for the current (what-if) profile with similar successful peers.
-- **Done when:** the map updates when the what-if toggles change.
+- Goal map for the what-if student (note shown when toggles changed), with similar students who stayed.
+- Course 171 (no 1st-semester data): info text instead of the map.
+- **Done:** 380's map turns mostly low risk with the what-if changes; 33 (course 171) shows the info text.
 
 ### 11. Student – Compare
 - Choose a risk group, then a student from it.

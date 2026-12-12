@@ -13,7 +13,6 @@ def show(adv):
     counts = adv.cohort.risk.value_counts().to_dict()
     st.title(T['title'])
     st.write(T['intro'].format(n=len(adv.cohort)))
-    ui.risk_colors()
 
     for col, level in zip(st.columns(3, gap='medium'), charts.RISKS):
         with col.container(key=f'card_{level}'):

@@ -8,6 +8,7 @@ from core import Advisor  # import first: it makes src/ importable for the other
 import page_cohort
 import page_group
 import page_student
+import ui
 from wording import TEXT
 
 st.set_page_config(page_title=TEXT['app']['title'], layout='wide')
@@ -19,6 +20,7 @@ def advisor():
 
 
 adv = advisor()
+ui.risk_colors()
 q = st.query_params
 if 'student' in q:
     page_student.show(adv, int(q['student']), q['risk'], q.get('area'))

@@ -73,9 +73,10 @@ def importance_utility(names, ci, cu, sentences):
         go.Bar(y=names, x=ci * cu, orientation='h', marker_color=[UTILITY_COLOR[u] for u in util], width=0.4,
                hovertext=hover, hoverinfo='text'),
     ])
-    fig.update_xaxes(title=T['importance_axis'], showticklabels=False, range=[0, max(0.3, ci.max() * 1.3)])
-    fig.update_yaxes(tickfont=dict(size=14))
-    return _layout(fig, 70 + 46 * len(names), barmode='overlay')
+    # Same scale in every CIU chart (importance is 0..1), so bars can be compared across charts
+    fig.update_xaxes(title=T['importance_axis'], showticklabels=False, range=[0, 1.12])
+    fig.update_yaxes(tickfont=dict(size=14), automargin=False)   # fixed label width: bars start at the same x
+    return _layout(fig, 70 + 46 * len(names), barmode='overlay', margin=dict(l=240, r=10, t=10, b=10))
 
 
 def traverse(tr, feature_label, categorical):
@@ -88,7 +89,7 @@ def traverse(tr, feature_label, categorical):
                                hovertemplate='%{y}<extra></extra>'))
         _zones(fig, axis='x')
         fig.update_xaxes(title=T['outlook_axis'], **ZONE_TICKS)
-        fig.update_yaxes(title=feature_label, type='category')
+        fig.update_yaxes(type='category')        # the values name themselves, the feature is named above
         height = 90 + 28 * len(tr)
     else:                                        # a line over the range of values
         fig = go.Figure([
@@ -136,6 +137,7 @@ def goal_map(grid, peers=None):
                                hovertext=hover, hoverinfo='text'))
     # zone names inside the cells, so the colour never carries the meaning alone
     fig.add_trace(go.Scatter(x=xs * len(grades), y=np.repeat(grades, len(approved)), mode='text', hoverinfo='skip',
+                             showlegend=False,
                              text=[names[z].split()[0] for z in zone.ravel()],
                              textfont=dict(size=10, color='#475569')))
     if peers and peers['n'] and not np.isnan(peers['grade']):
