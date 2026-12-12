@@ -1,5 +1,110 @@
-# All texts shown in the advisor app. Keep code free of UI wording.
+# All texts shown in the advisor app. Keep the code free of UI wording.
+# Placeholders in {curly braces} are filled in by the app. {x:.0%} = number shown as a percentage.
+# **bold** works in every text (Markdown).
 
 [app]
 title = "Student Advisor"
 subtitle = "New Students"
+
+# ---- Risk groups ------------------------------------------------------------
+
+[risk.high]
+label = "High risk"
+history = "In the past, {dropout:.0%} of students in this group dropped out."
+
+[risk.medium]
+label = "Medium risk"
+history = "In the past, {dropout:.0%} of students in this group dropped out."
+
+[risk.low]
+label = "Low risk"
+history = "In the past, {dropout:.0%} of students in this group dropped out."
+
+# ---- Areas (CIU coalitions) -------------------------------------------------
+# Keys must match the coalition names in src/ciu_coalitions.py (ADVISOR_APP).
+
+[areas."Money"]
+label = "Money"
+description = "Tuition fees, debts and scholarship"
+
+[areas."Prior education"]
+label = "Prior education"
+description = "Previous degree, its grade and the admission grade"
+
+[areas."Age & entry route"]
+label = "Age & entry route"
+description = "Age at enrollment and how the student applied"
+
+[areas."Study programme"]
+label = "Study programme"
+description = "Course, class time and how high the course was on their list"
+
+[areas."Personal background"]
+label = "Personal background"
+description = "Family, origin and personal situation. Not shown in detail."
+
+[areas."Economy"]
+label = "Economy"
+description = "Unemployment, inflation and growth when the student enrolled"
+
+[containers]
+actionable = "What you can work on"
+context = "Background (cannot be changed)"
+no_problem = "No clear problem"
+
+# ---- Features ---------------------------------------------------------------
+# Only features that are shown in the app. Values come from src/codebook.py.
+
+[features]
+"Tuition fees up to date" = "Tuition fees paid"
+"Debtor" = "Owes money to the university"
+"Scholarship holder" = "Has a scholarship"
+"Previous qualification" = "Previous degree"
+"Previous qualification (grade)" = "Grade of previous degree (0–200)"
+"Admission grade" = "Admission grade (0–200)"
+"Age at enrollment" = "Age at enrollment"
+"Application mode" = "How they applied"
+"Course" = "Course"
+"Daytime/evening attendance" = "Class time"
+"Application order" = "Course was choice no. (0 = first)"
+"Unemployment rate" = "Unemployment rate (%)"
+"Inflation rate" = "Inflation rate (%)"
+"GDP" = "GDP growth (%)"
+
+# ---- CIU in words -----------------------------------------------------------
+# Importance (CI): how much an area / feature can change the outlook (0..1).
+# Utility (CU): how good the student's current situation is in it (0 = worst, 1 = best).
+
+[ciu.thresholds]
+importance = [0.15, 0.35]   # below 0.15 small, below 0.35 moderate, above large
+utility = [0.35, 0.65]      # below 0.35 unfavourable, below 0.65 average, above favourable
+contrast = [0.05, 0.15]     # below 0.05 about the same, below 0.15 a bit, above clearly
+
+[ciu.how]                   # filled into {how}, by importance
+small = "slightly"
+moderate = "clearly"
+large = "strongly"
+
+[ciu.sentence]              # by utility
+unfavourable = "**{name}** {how} holds this student back."
+average = "**{name}** is about average for this student."
+favourable = "**{name}** {how} helps this student."
+
+[ciu.best_case]
+text = "If this were at its best, the student would be at **{level}**."
+already = "This is already at its best."
+
+[ciu.traverse]
+axis_score = "Outlook"
+student_value = "This student"
+
+# ---- Comparing two students (contrastive CIU) -------------------------------
+
+[compare.how]               # filled into {how}, by size of the difference
+moderate = "a bit"
+large = "clearly"
+
+[compare.sentence]
+worse = "In **{area}**, #{a} is {how} worse off than #{b}."
+better = "In **{area}**, #{a} is {how} better off than #{b}."
+same = "In **{area}**, both are about the same."

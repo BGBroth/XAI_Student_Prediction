@@ -71,12 +71,18 @@ Ported and trimmed from `advisor_pipeline.py`, as one `Advisor` class (the app w
 - **Done:** checked on students 9, 380, 22, 29. Coalition CIU takes ~0.2 s live. Example: student 380
   with tuition paid and no debt goes from high risk (0.33) to low risk (0.91).
 
-### 4. Texts (`app/texts.toml`)
-- Feature labels and value names (from `advisor.py` / codebook), coalition names and one-line descriptions.
-- Sentence templates for CIU in words: importance in 3 levels (small / moderate / large influence)
-  × utility in 3 levels (unfavourable / average / favourable).
-- Page titles, button labels, short help texts.
-- **Done when:** `core` / pages read every visible string from this file.
+### 4. Texts (`app/texts.toml` + `app/wording.py`)
+- `texts.toml`: risk group labels and history, area names and descriptions, labels of the shown
+  features, CIU sentence templates and thresholds, compare sentences. Feature *values* still come
+  from `src/codebook.py` (data, not wording). Page texts are added together with each page.
+- CIU in words: importance (CI) in 3 levels sets the adverb (slightly / clearly / strongly),
+  utility (CU) in 3 levels picks the sentence (holds back / about average / helps).
+  Example: "**Money** strongly holds this student back."
+- Best case for actionable areas/features: risk level at the area's best value (`ymax`), e.g.
+  "If this were at its best, the student would be at **Low risk**."
+- Compare: "In **Money**, #29 is clearly worse off than #22." (size of contrastive CIU in 3 levels)
+- `wording.py`: small functions that fill these templates; `core` stays free of UI text.
+- **Done:** checked on students 380, 9, 22 and 29 vs 22.
 
 ### 5. Charts (`app/charts.py`, Plotly)
 - Risk overview (three groups with counts).
