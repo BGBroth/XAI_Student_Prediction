@@ -1,7 +1,5 @@
 """Everything the app computes: risk, CIU explanations, what-if and the 1st-semester goal map.
-No plotting and no UI text here. Students are numbered 0..884 (test-set order).
-
-Usage:  adv = Advisor();  row = adv.student(9);  adv.coalition_ciu(row)
+No plotting and no UI text here.
 """
 import sys
 from pathlib import Path
@@ -45,11 +43,10 @@ class Advisor:
     # ---- students and risk -------------------------------------------------
 
     def student(self, i):
-        """Original enrollment data of new student i (a Series)."""
         return self.raw_test_1b.iloc[i].copy()
 
     def score(self, row):
-        """Model score for staying (0..1). Not a probability: use risk() for what it means."""
+        """Model score for staying (0..1)"""
         X = apply_onehot(row.to_frame().T, self.encoder_1b)[self.columns_1b]
         return float(A.staying_score(self.model_1b, X)[0])
 
@@ -65,8 +62,7 @@ class Advisor:
     # ---- CIU -----------------------------------------------------------------
 
     def coalition_ciu(self, row):
-        """CIU per area (coalition). CI = how much the area can move the score, CU = how good the
-        student's current values are (0 worst, 1 best), Cinfl = CI * (CU - 0.5): pull down / up."""
+        """CIU per area (coalition)"""
         key = tuple(row.round(4))
         if key not in self._cache:
             res = K.explain_coalitions(self.ciu, row, COALITIONS)
@@ -99,8 +95,7 @@ class Advisor:
         })
 
     def compare(self, row_a, row_b, area=None):
-        """Contrastive CIU: per area (or per feature inside `area`), how much better (+) or worse (-)
-        student A's situation is than student B's: CI_a * (CU_a - CU_b)."""
+        """Contrastive CIU"""
         if area is None:
             a, b = self.coalition_ciu(row_a), self.coalition_ciu(row_b)
             name = 'area'
@@ -111,7 +106,7 @@ class Advisor:
 
     def similar_students(self, row, level):
         """New students of one risk level, most similar first. Similar = close in what cannot be
-        changed (age, grades, same course), so a comparison shows the differences one can act on."""
+        changed (age, grades, same course)"""
         g = self.raw_test_1b.loc[self.group(level).index]
         g = g.drop(row.name, errors='ignore')                           # not the student itself
         std = self.raw_train_1b[SIMILAR_FEATURES].std()

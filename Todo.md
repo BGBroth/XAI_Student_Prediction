@@ -1,8 +1,6 @@
 # TODO
 
 ## Juli
-- [ ] Create Interactable UI
-- [ ] Create documentation
 
 ## Abdullah
 - [ ] what has been done and what exactly are we trying ot build and what the user wants and what is the XAI level 
@@ -13,8 +11,12 @@
 - [ ] Mentoring session 3
   - Feedback form for our system
 - [ ] text explanations
+- [ ] fill up the documentaion
+- [ ] clean up old code (remove unused or move into archive folder)
 
 # Done
+- [ ] Create Interactable UI
+- [ ] Create documentation
 - [ ] update dataset
   - find out where we have that broken one
   - Make sure this one is correct and check the feature name mappings
