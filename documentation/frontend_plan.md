@@ -137,17 +137,27 @@ Ported and trimmed from `advisor_pipeline.py`, as one `Advisor` class (the app w
 - **Done:** 380's map turns mostly low risk with the what-if changes; 33 (course 171) shows the info text.
 
 ### 11. Student – Compare
-- Choose a risk group, then a student from it.
-- Contrastive CIU per coalition + one-sentence summary ("differs mainly in Money"), drill-down into a coalition.
-- **Done when:** comparing student 29 with a low-risk student shows the main differences.
+- Fourth tab on the student page. Choose a risk group (default: low risk), then a student from it.
+- The list is sorted by similarity in what cannot be changed (age, admission grade, previous grade,
+  same course), so the comparison mostly shows differences the advisor can act on.
+- Contrastive CIU per area (`CI_a × (CU_a − CU_b)`, py-ciu's `contrastive_ciu`): green = this student
+  is better off, red = worse off, plus one sentence per area and a summary ("differ most in Money").
+- Drill-down into an area shows the features with both values, e.g. "Tuition fees paid (No vs Yes)".
+- A link opens the other student's page.
+- **Done:** 29 vs the most similar low-risk student (#539, same course, age 19): biggest gap is Money
+  (tuition, debt, scholarship all worse), then Prior education.
 
 ### 12. Review and polish
-- Wording pass with the team (is everything in advisor language, as little text as possible?).
-- Check the flow: always one obvious next action per screen.
-- If something is slow: precompute more, cache what-if results.
+- Removed unused helpers and texts; all UI text is in `texts.toml`.
+- Speed: everything for a student the app has not seen before takes under 1 s (area CIU 0.3 s,
+  comparison 0.2 s, the rest less), so no extra precomputing or caching is needed.
+- Still to do with the team: a wording pass (advisor language, as little text as possible) and a
+  decision on first-choice course as a lever (see open points).
 
 ## Open points
-- Final coalitions (step 1), especially where Age and Application order belong.
-- Can "Personal background" be a main problem for grouping? Default: yes, labelled as such.
-- Contrastive CIU uses the CI of the selected student: check in step 3 that the result reads naturally in both directions.
-- How long coalition CIU takes per student (affects step 2 and the what-if in step 9).
+- First-choice course: in the data, students on their first choice dropped out *more* often, so the
+  "Got first-choice course" switch often goes against what an advisor expects. Ask the professor how
+  to handle such features (keep with a note / information only / remove).
+- Course choice has little influence (median importance 0.04) but is still the "main problem" for 19
+  medium-risk students where nothing else holds them back. A minimum influence for "main problem"
+  would fix that.

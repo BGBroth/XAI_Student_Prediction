@@ -55,14 +55,28 @@ Features are grouped into areas (coalitions) an advisor understands:
 For every area: how much it can change the outlook (importance) and how favourable the student's
 situation is (utility). Advisors can open an area to see its features and follow one feature across all its values.
 
+**Pages:** New Students (three risk groups) → one risk group, grouped by each student's main problem
+(the area that holds them back most; main strength for low risk) → one student with four tabs:
+
+| Tab | What it shows |
+|---|---|
+| Why this risk? | CIU per area, first what the advisor can work on, then the background; drill-down and traversal |
+| What can help? | switches for tuition, debt, scholarship and first-choice course, with the new risk |
+| Next semester | goal map from the Stage 2 model, with similar students who stayed |
+| Compare | contrastive CIU against a similar student from another risk group |
+
 ## Project structure
 
 ```
 start.py                 start script
 environment.yml          conda environment
 app/
-  app.py                 Streamlit app
-  core.py                risk, CIU, what-if, goal map (no UI)
+  app.py                 Streamlit app: picks the page from the URL
+  page_*.py              the three pages (cohort, group, student)
+  core.py                risk, CIU, what-if, goal map, comparison (no UI)
+  charts.py              Plotly charts
+  wording.py             turns CIU numbers into sentences
+  ui.py                  small shared Streamlit helpers
   train.py               trains and saves the models to models/
   texts.toml             all texts shown in the app
 src/                     shared code: training, CIU helpers, coalitions, codebook

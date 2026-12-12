@@ -4,7 +4,6 @@
 
 [app]
 title = "Student Advisor"
-subtitle = "New Students"
 
 # ---- Pages ------------------------------------------------------------------
 
@@ -39,6 +38,7 @@ title = ":material/account_circle: Student #{id}"
 why = "Why this risk?"
 help = "What can help?"
 next = "Next semester"
+compare = "Compare"
 
 [student.why]
 look_closer = "Look closer at"
@@ -51,6 +51,17 @@ now = "Now"
 after = "With these changes"
 first_choice = "Got first-choice course"
 nothing_changed = "Switch something above to see the effect."
+
+[student.compare]
+intro = "Compare this student with another one, e.g. a similar student who is doing well."
+group = "Compare with a student at"
+student = "Student"
+option = "#{id} · {course} · age {age:.0f} · admission grade {grade:.0f}"
+sorted = "Most similar students first (age, grades, same course)."
+card = "Student #{id}"
+open = "Open student #{id} →"
+summary = "**#{a}** and **#{b}** differ most in **{area}**."
+look_closer = "Look closer at"
 
 [student.next]
 intro = "Which 1st-semester results bring this student to low risk? Each cell is one possible result."
@@ -105,7 +116,6 @@ description = "Unemployment, inflation and growth when the student enrolled"
 [containers]
 actionable = "What you can work on"
 context = "Background (cannot be changed)"
-no_problem = "No clear problem"
 
 # ---- Features ---------------------------------------------------------------
 # Only features that are shown in the app. Values come from src/codebook.py.
@@ -177,6 +187,6 @@ moderate = "a bit"
 large = "clearly"
 
 [compare.sentence]
-worse = "In **{area}**, #{a} is {how} worse off than #{b}."
-better = "In **{area}**, #{a} is {how} better off than #{b}."
-same = "In **{area}**, both are about the same."
+worse = "In **{name}**, #{a} is {how} worse off than #{b}."
+better = "In **{name}**, #{a} is {how} better off than #{b}."
+same = "In **{name}**, both are about the same."

@@ -4,8 +4,6 @@ import streamlit as st
 from charts import RISK_COLOR, RISKS, ZONE_TINT
 from wording import risk_history, risk_label
 
-BADGE_COLOR = {'high': 'red', 'medium': 'orange', 'low': 'green'}
-
 
 def go(**params):
     """Open another page. The page is kept in the URL (?risk=high&student=380), so reload keeps it."""
@@ -15,10 +13,6 @@ def go(**params):
 
 def link_button(label, **params):
     st.button(label, on_click=go, kwargs=params, type='tertiary')
-
-
-def risk_badge(level):
-    st.badge(risk_label(level), color=BADGE_COLOR[level])
 
 
 def plot(fig):

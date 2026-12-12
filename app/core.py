@@ -27,6 +27,7 @@ FIRST_CHOICE = 1                           # 'Application order' of a first-choi
 
 SEM1 = {k: f'Curricular units 1st sem ({k})'
         for k in ['credited', 'enrolled', 'evaluations', 'approved', 'grade', 'without evaluations']}
+SIMILAR_FEATURES = ['Age at enrollment', 'Admission grade', 'Previous qualification (grade)']
 PEER_FEATURES = ['Age at enrollment', 'Admission grade', 'Previous qualification (grade)',
                  'Tuition fees up to date', 'Debtor', 'Scholarship holder', 'Daytime/evening attendance']
 
@@ -105,8 +106,18 @@ class Advisor:
             name = 'area'
         else:
             a, b = self.feature_ciu(row_a, area), self.feature_ciu(row_b, area)
-            name = 'label'
+            name = 'raw_feature'
         return pd.DataFrame({name: a[name], 'contrast': contrastive_ciu(a, b), 'CU_a': a.CU, 'CU_b': b.CU})
+
+    def similar_students(self, row, level):
+        """New students of one risk level, most similar first. Similar = close in what cannot be
+        changed (age, grades, same course), so a comparison shows the differences one can act on."""
+        g = self.raw_test_1b.loc[self.group(level).index]
+        g = g.drop(row.name, errors='ignore')                           # not the student itself
+        std = self.raw_train_1b[SIMILAR_FEATURES].std()
+        dist = (((g[SIMILAR_FEATURES] - row[SIMILAR_FEATURES]) / std) ** 2).sum(axis=1)
+        dist += 2 * (g['Course'] != row['Course'])                      # same course counts a lot
+        return dist.sort_values().index
 
     # ---- what-if -------------------------------------------------------------
 

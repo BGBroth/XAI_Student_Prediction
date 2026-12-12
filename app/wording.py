@@ -68,11 +68,11 @@ def best_case(cu, best_risk_level, current_risk_level):
     return t['same' if best_risk_level == current_risk_level else 'text'].format(level=risk_label(best_risk_level))
 
 
-def compare_sentence(area, contrast, a, b):
-    """Contrastive CIU of student a vs b in one area, e.g. 'In Money, #29 is clearly worse off than #22.'"""
+def compare_sentence(name, contrast, a, b):
+    """Contrastive CIU of student a vs b in one area or feature (name already readable), e.g.
+    'In Money, #29 is clearly worse off than #22.'"""
     size = level(contrast, _TH['contrast'], ['same', 'moderate', 'large'])
     if size == 'same':
-        return TEXT['compare']['sentence']['same'].format(area=area_label(area))
+        return TEXT['compare']['sentence']['same'].format(name=name)
     direction = 'better' if contrast > 0 else 'worse'
-    return TEXT['compare']['sentence'][direction].format(
-        area=area_label(area), a=a, b=b, how=TEXT['compare']['how'][size])
+    return TEXT['compare']['sentence'][direction].format(name=name, a=a, b=b, how=TEXT['compare']['how'][size])

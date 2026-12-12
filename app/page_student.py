@@ -5,8 +5,8 @@ import streamlit as st
 import charts
 import ui
 from core import ACTIONABLE, COALITIONS, FIRST_CHOICE, HIDDEN, MONEY_FEATURES
-from wording import (TEXT, area_label, area_sentence, best_case, feature_sentence, label, risk_label,
-                     value)
+from wording import (TEXT, area_label, area_sentence, best_case, compare_sentence, feature_sentence, label,
+                     risk_label, value)
 
 T = TEXT['student']
 PROFILE_AREAS = ['Money', 'Course choice', 'Prior education', 'Age & entry route', 'Study programme']  # what the advisor knows
@@ -18,13 +18,15 @@ def show(adv, i, level, area=None):
     st.title(T['title'].format(id=i))
     profile(row, adv.risk(adv.score(row)))
 
-    why, help_, nxt = st.tabs([T['tabs']['why'], T['tabs']['help'], T['tabs']['next']])
+    why, help_, nxt, compare = st.tabs([T['tabs'][k] for k in ('why', 'help', 'next', 'compare')])
     with why:
         show_why(adv, row, i)
     with help_:
         new_row, changed = show_help(adv, row, i)
     with nxt:
         show_next(adv, new_row, changed)
+    with compare:
+        show_compare(adv, row, i)
 
 
 def profile(row, risk):
@@ -126,3 +128,48 @@ def show_next(adv, row, changed):
         st.info(T['next']['unavailable'])
         return
     ui.plot(charts.goal_map(grid, adv.similar_peers(row)))
+
+
+# ---- Compare ------------------------------------------------------------------------
+
+def show_compare(adv, row, i):
+    """Contrastive CIU: in which areas is this student better / worse off than another student?"""
+    C = T['compare']
+    st.write(C['intro'])
+    left, right = st.columns([1, 2])
+    level = left.segmented_control(C['group'], charts.RISKS, default='low', format_func=risk_label, key=f'cmp_level_{i}')
+    if not level:
+        return
+    raw = adv.raw_test_1b
+    j = right.selectbox(C['student'], list(adv.similar_students(row, level)), key=f'cmp_{i}_{level}',
+                        format_func=lambda j: C['option'].format(
+                            id=j, course=value('Course', raw.at[j, 'Course']), age=raw.at[j, 'Age at enrollment'],
+                            grade=raw.at[j, 'Admission grade']))
+    st.caption(C['sorted'])
+    other = adv.student(j)
+
+    a, b = st.columns(2)
+    with a:
+        ui.risk_card(adv.risk(adv.score(row)), C['card'].format(id=i), key='cmp_a')
+    with b:
+        other_risk = adv.risk(adv.score(other))
+        ui.risk_card(other_risk, C['card'].format(id=j), key='cmp_b')
+        ui.link_button(C['open'].format(id=j), risk=other_risk['level'], student=j)
+
+    comp = adv.compare(row, other)
+    st.markdown(C['summary'].format(a=i, b=j, area=area_label(comp.area[comp.contrast.abs().idxmax()])))
+    contrast_block([area_label(x) for x in comp.area], comp.contrast, i, j)
+
+    open_areas = [x for x in comp.area if x not in HIDDEN]
+    area = st.pills(C['look_closer'], open_areas, format_func=area_label, key=f'cmp_area_{i}_{j}')
+    if area:
+        feats = adv.compare(row, other, area)
+        contrast_block([f'{label(f)} ({value(f, row[f])} vs {value(f, other[f])})' for f in feats.raw_feature],
+                       feats.contrast, i, j)
+
+
+def contrast_block(names, contrast, a, b):
+    """Contrast chart and the same as sentences, biggest difference first."""
+    ui.plot(charts.contrast(names, contrast, b))
+    for k in contrast.abs().sort_values(ascending=False).index:
+        st.markdown(f'- {compare_sentence(names[k], contrast[k], a, b)}')
