@@ -109,11 +109,11 @@ def traverse(tr, feature_label, categorical):
     return _layout(fig, height)
 
 
-def contrast(names, values, b):
-    """Contrastive CIU of student a vs b: right = a is better off, left = a is worse off."""
+def contrast(names, values, b, m):
+    """Contrastive CIU of student a vs b: right = a is better off, left = a is worse off.
+    m = half the x range; the area chart and its drill-down use the same m, so bars compare."""
     order = np.argsort(np.abs(values))
     names, values = np.asarray(names)[order], np.asarray(values)[order]
-    m = max(0.1, np.abs(values).max() * 1.15)
     fig = go.Figure(go.Bar(y=names, x=values, orientation='h', width=0.5,
                            marker_color=[GREEN if v > 0 else RED for v in values], hoverinfo='skip'))
     fig.add_vline(x=0, line_color='#94a3b8', line_width=1)

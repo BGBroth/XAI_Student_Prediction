@@ -158,18 +158,19 @@ def show_compare(adv, row, i):
 
     comp = adv.compare(row, other)
     st.markdown(C['summary'].format(a=i, b=j, area=area_label(comp.area[comp.contrast.abs().idxmax()])))
-    contrast_block([area_label(x) for x in comp.area], comp.contrast, i, j)
+    m = max(0.1, comp.contrast.abs().max() * 1.15)      # one scale for the areas and the drill-down
+    contrast_block([area_label(x) for x in comp.area], comp.contrast, i, j, m)
 
     open_areas = [x for x in comp.area if x not in HIDDEN]
     area = st.pills(C['look_closer'], open_areas, format_func=area_label, key=f'cmp_area_{i}_{j}')
     if area:
         feats = adv.compare(row, other, area)
         contrast_block([f'{label(f)} ({value(f, row[f])} vs {value(f, other[f])})' for f in feats.raw_feature],
-                       feats.contrast, i, j)
+                       feats.contrast, i, j, m)
 
 
-def contrast_block(names, contrast, a, b):
+def contrast_block(names, contrast, a, b, m):
     """Contrast chart and the same as sentences, biggest difference first."""
-    ui.plot(charts.contrast(names, contrast, b))
+    ui.plot(charts.contrast(names, contrast, b, m))
     for k in contrast.abs().sort_values(ascending=False).index:
         st.markdown(f'- {compare_sentence(names[k], contrast[k], a, b)}')
