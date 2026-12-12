@@ -45,16 +45,15 @@ def _zones(fig, axis='y'):
 
 # ---- cohort -------------------------------------------------------------------
 
-def risk_overview(counts):
-    """One bar split into the three risk groups. counts = {'high': 150, ...}"""
-    fig = go.Figure([go.Bar(y=[''], x=[counts[r]], orientation='h', name=risk_label(r), marker_color=RISK_COLOR[r],
-                            text=f'{counts[r]}  {risk_label(r)}', textposition='inside', insidetextanchor='middle',
-                            textfont=dict(color='white' if r != 'medium' else TEXT_INK),
-                            hovertemplate=f'{risk_label(r)}: {counts[r]}<extra></extra>',
-                            marker_line=dict(color='white', width=2)) for r in RISKS])
+def risk_bar(level, count, largest):
+    """One bar for one risk group. Each group gets its own chart (one per column), all on the same
+    scale (0..largest), so the bars line up with the cards and buttons below them."""
+    fig = go.Figure(go.Bar(x=[''], y=[count], width=0.5, marker_color=RISK_COLOR[level], marker_cornerradius=4,
+                           text=[count], textposition='outside', textfont=dict(size=22, color=TEXT_INK),
+                           hoverinfo='skip'))
     fig.update_xaxes(visible=False)
-    fig.update_yaxes(visible=False)
-    return _layout(fig, 70, barmode='stack', bargap=0)
+    fig.update_yaxes(visible=False, range=[0, largest * 1.25])
+    return _layout(fig, 220, plot_bgcolor='rgba(0,0,0,0)', paper_bgcolor='rgba(0,0,0,0)')
 
 
 # ---- CIU ----------------------------------------------------------------------

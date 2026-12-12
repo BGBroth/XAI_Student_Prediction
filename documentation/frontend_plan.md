@@ -85,7 +85,7 @@ Ported and trimmed from `advisor_pipeline.py`, as one `Advisor` class (the app w
 - **Done:** checked on students 380, 9, 22 and 29 vs 22.
 
 ### 5. Charts (`app/charts.py`, Plotly)
-- Risk overview: one bar split into the three groups, with counts.
+- Risk bar: one bar per risk group, drawn per column on a shared scale.
 - PI chart in py-ciu's overlap style: whole bar = importance (CI), solid part = CI × CU,
   colour = utility level (red / amber / green, same three levels as the sentences), short label at the
   bar end ("holds back" / "average" / "helps"), full sentence on hover.
@@ -97,7 +97,9 @@ Ported and trimmed from `advisor_pipeline.py`, as one `Advisor` class (the app w
 - **Done:** all charts checked on students 380, 9, 29 vs 22 on a scratch page.
 
 ### 6. Page 1: New Students (landing)
-- Risk overview bar + three cards (badge, number, historical dropout rate, one button each; High is the primary button).
+- Three tinted columns, one per risk group: bar with the number of students (same scale in all three,
+  so bars and buttons line up), name, historical dropout rate and a button in the risk colour.
+  Colours via CSS on the `st-key-<key>` classes (`ui.risk_colors`).
 - Navigation keeps the page in the URL (`?risk=high&area=Money&student=90`), so reload and back links work.
 - **Done:** clicking "Show students" opens the group page.
 
