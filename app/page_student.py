@@ -109,7 +109,6 @@ def show_help(adv, row, i):
 
     if not changed:
         st.caption(T['help']['nothing_changed'])
-        return new_row, changed
     feats = pd.concat([adv.feature_ciu(new_row, a) for a in ACTIONABLE], ignore_index=True)
     ciu_block([label(f) for f in feats.raw_feature], feats,
               {k: feature_sentence(r, new_row) for k, r in feats.iterrows()},
