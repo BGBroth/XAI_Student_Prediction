@@ -30,7 +30,7 @@ Stage 2 model (after the 1st semester). Explanations use **CIU only** (no SHAP).
 | Prior education | Previous qualification, Previous qualification (grade), Admission grade | Context | yes |
 | Age & entry route | Age at enrollment, Application mode | Context | yes |
 | Study programme | Course, Daytime/evening attendance | Context | yes |
-| Personal background | Marital status, Gender, Nacionality, International, Displaced, Educational special needs, parents' qualification & occupation (4) | Context | **no**: one bar only, details hidden |
+| Personal background | Marital status, Gender, Nacionality, International, Displaced, Educational special needs, parents' qualification & occupation (4) | Context | yes (was hidden at first; opened again so everything can be inspected, privacy to be discussed with the professor). Hide again via `ADVISOR_APP_HIDDEN` in `src/ciu_coalitions.py`. |
 | Economy | Unemployment rate, Inflation rate, GDP | Context | yes |
 
 Personal background stays in the model and in CIU, so the explanation stays honest (the advisor sees

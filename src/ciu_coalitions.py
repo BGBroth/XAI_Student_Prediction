@@ -98,7 +98,7 @@ VARIANTS = {
 # Advisor app: coalitions, which ones the advisor can act on, and which ones are not opened
 ADVISOR_APP = VARIANTS['F: advisor app (new students)'][1]
 ADVISOR_APP_ACTIONABLE = ['Money', 'Course choice']
-ADVISOR_APP_HIDDEN = ['Personal background']
+ADVISOR_APP_HIDDEN = []   # e.g. ['Personal background']: shown as one bar, its features cannot be opened
 
 
 # ---------------------------------------------------------------------------

@@ -68,7 +68,8 @@ def show_why(adv, row, i):
     with st.container(border=True):
         st.subheader(TEXT['containers']['context'])
         ciu_block([names[k] for k in ctx.index], ctx, {k: sentences[k] for k in ctx.index})
-        st.caption(T['why']['hidden'])
+        if HIDDEN:
+            st.caption(T['why']['hidden'])
 
     # Drill down: an area -> its features -> one feature across all its values
     open_areas = coal[~coal.area.isin(HIDDEN)].sort_values('CI', ascending=False).area

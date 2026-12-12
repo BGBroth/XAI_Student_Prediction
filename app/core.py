@@ -21,7 +21,7 @@ from train import BUNDLE_PATH, build_ciu
 
 COALITIONS = K.ADVISOR_APP                 # {name: [features]}
 ACTIONABLE = K.ADVISOR_APP_ACTIONABLE      # ['Money', 'Course choice']
-HIDDEN = K.ADVISOR_APP_HIDDEN              # ['Personal background'], features not shown one by one
+HIDDEN = K.ADVISOR_APP_HIDDEN              # areas whose features are not shown one by one (none for now)
 MONEY_FEATURES = ['Tuition fees up to date', 'Debtor', 'Scholarship holder']
 FIRST_CHOICE = 1                           # 'Application order' of a first-choice course (1..6 in the data)
 

@@ -50,7 +50,7 @@ Features are grouped into areas (coalitions) an advisor understands:
 | Money (tuition, debt, scholarship) | yes |
 | Course choice (got their first-choice course) | yes |
 | Prior education, Age & entry route, Study programme, Economy | no, context |
-| Personal background | no, shown as one area only, details hidden |
+| Personal background (family, nationality, gender, ...) | no, context; can be opened (privacy to be discussed) |
 
 For every area: how much it can change the outlook (importance) and how favourable the student's
 situation is (utility). Advisors can open an area to see its features and follow one feature across all its values.
