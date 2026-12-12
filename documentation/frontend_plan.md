@@ -88,14 +88,14 @@ Ported and trimmed from `advisor_pipeline.py`, as one `Advisor` class (the app w
 ### 5. Charts (`app/charts.py`, Plotly)
 - Risk bar: one bar per risk group, drawn per column on a shared scale.
 - PI chart in py-ciu's overlap style: neutral grey bar = importance (CI), coloured part = CI × CU.
-  Only the coloured part has a colour, on a soft continuous scale by utility (red = holds back,
-  grey = average, blue = helps). Label at the bar end: the student's value (features) and the
+  Only the coloured part has a colour, on a continuous scale by utility (red = holds back,
+  yellow = average, green = helps), the usual CIU colours and the same as the landing page. Label at the bar end: the student's value (features) and the
   utility word, e.g. "**No** · holds back"; full sentence on hover.
 - Traversal: outlook for every value of one feature on a risk-zone background (line for numbers,
   bars for codes), student's value highlighted. The axis shows risk zones, never raw scores.
-- Contrast chart: diverging bars, soft blue = better off, soft red = worse off than the other student.
+- Contrast chart: diverging bars, green = better off, red = worse off than the other student.
 - Goal map: subjects passed × average grade, cells tinted and labelled by risk zone, peers marker.
-- Colours: red / amber / green only mean risk levels; utility and comparisons use the soft red–grey–blue scale.
+- Colours: red / amber / green always mean bad / in between / good (risk, utility, comparisons); everything else blue or grey.
 - **Done:** all charts checked on students 380, 9, 29 vs 22 on a scratch page.
 
 ### 6. Page 1: New Students (landing)

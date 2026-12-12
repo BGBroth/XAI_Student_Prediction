@@ -1,7 +1,7 @@
 """Plotly charts of the advisor app. They take the tables from core.py and return a figure.
 
-Colours: red / amber / green only mean risk levels. How good the student's situation is (CIU
-utility) and comparisons use a soft red - grey - blue scale. Everything else is blue or grey.
+Colours: red / amber / green always mean bad / in between / good: risk levels, how good the
+student's situation is (CIU utility) and comparisons. Everything else is blue or grey.
 """
 import numpy as np
 import plotly.graph_objects as go
@@ -19,7 +19,7 @@ RISK_COLOR = {'high': RED, 'medium': AMBER, 'low': GREEN}
 ZONE_TINT = {'high': '#fbe1e1', 'medium': '#fdf0cf', 'low': '#d9f2dc'}   # light versions for backgrounds
 BLUE, BLUE_LIGHT, TEXT_INK = '#2563eb', '#93b4f5', '#1e293b'
 TRACK, TRACK_LINE = '#f1f4f8', '#d5dce5'                                 # neutral importance bar
-UTILITY_SCALE = [[0, '#e07a6f'], [0.5, '#c5ccd6'], [1, '#4a86d8']]       # utility 0 (worst) .. 1 (best)
+UTILITY_SCALE = [[0, RED], [0.5, AMBER], [1, GREEN]]                      # utility 0 (worst) .. 1 (best), as in CIU
 
 # Outlook (model score) axis: show the risk zones instead of numbers
 ZONE_TICKS = dict(tickvals=[0.175, 0.5, 0.825], ticktext=[risk_label(r) for r in RISKS], range=[0, 1])
@@ -62,7 +62,7 @@ def risk_bar(level, count, largest):
 def importance_utility(names, ci, cu, sentences, values=None):
     """CIU bars: neutral grey bar = how much it can change the outlook (importance), coloured part =
     how much of that the student already has (importance x utility). Only the coloured part has a
-    colour, on a soft scale by utility: red = holds back, grey = average, blue = helps.
+    colour, on a scale by utility: red = holds back, yellow = average, green = helps.
     values: the student's value per bar (features only), written at the end of the bar."""
     ci, cu = np.asarray(ci, dtype=float), np.asarray(cu, dtype=float)
     order = np.argsort(ci)                       # largest on top
@@ -115,7 +115,7 @@ def contrast(names, values, b):
     names, values = np.asarray(names)[order], np.asarray(values)[order]
     m = max(0.1, np.abs(values).max() * 1.15)
     fig = go.Figure(go.Bar(y=names, x=values, orientation='h', width=0.5,
-                           marker_color=[UTILITY_SCALE[2][1] if v > 0 else UTILITY_SCALE[0][1] for v in values], hoverinfo='skip'))
+                           marker_color=[GREEN if v > 0 else RED for v in values], hoverinfo='skip'))
     fig.add_vline(x=0, line_color='#94a3b8', line_width=1)
     for x, key, anchor in [(-m, 'worse', 'left'), (m, 'better', 'right')]:
         fig.add_annotation(x=x, y=1.02, yref='paper', text=T['compare'][key].format(b=b), showarrow=False,
