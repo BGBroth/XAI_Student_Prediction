@@ -1,14 +1,15 @@
 """One student: profile, why this risk (CIU), what can help (what-if) and the next semester (goal map)."""
+import pandas as pd
 import streamlit as st
 
 import charts
 import ui
-from core import COALITIONS, HIDDEN, MONEY_FEATURES
+from core import ACTIONABLE, COALITIONS, FIRST_CHOICE, HIDDEN, MONEY_FEATURES
 from wording import (TEXT, area_label, area_sentence, best_case, feature_sentence, label, risk_label,
                      value)
 
 T = TEXT['student']
-PROFILE_AREAS = ['Money', 'Prior education', 'Age & entry route', 'Study programme']   # what the advisor knows
+PROFILE_AREAS = ['Money', 'Course choice', 'Prior education', 'Age & entry route', 'Study programme']  # what the advisor knows
 
 
 def show(adv, i, level, area=None):
@@ -28,7 +29,7 @@ def show(adv, i, level, area=None):
 
 def profile(row, risk):
     """Risk on the left, then what the advisor knows about the student, grouped like the CIU areas."""
-    cols = st.columns([1.3, 1, 1, 1, 1])
+    cols = st.columns([1.3] + [1] * len(PROFILE_AREAS))
     with cols[0]:
         ui.risk_card(risk, '', key='header')
     for col, area in zip(cols[1:], PROFILE_AREAS):
@@ -40,20 +41,21 @@ def profile(row, risk):
 
 # ---- Why this risk? ---------------------------------------------------------------
 
-def ciu_block(names, res, sentences, best=None):
+def ciu_block(names, res, sentences, best=None, values=None):
     """CIU chart and the same information as sentences (largest influence first).
-    sentences / best: {row index of res: text}"""
-    ui.plot(charts.importance_utility(names, res.CI, res.CU, [sentences[k] for k in res.index]))
+    sentences / best: {row index of res: text}; values: the student's value per row (features only)"""
+    ui.plot(charts.importance_utility(names, res.CI, res.CU, [sentences[k] for k in res.index], values))
     order = res.CI.sort_values(ascending=False).index
     for k in order:
         st.markdown(f'- {sentences[k]}' + (f' {best[k]}' if best else ''))
 
 
 def show_why(adv, row, i):
+    now = adv.risk(adv.score(row))['level']
     coal = adv.coalition_ciu(row).reset_index(drop=True)
     sentences = [area_sentence(r) for _, r in coal.iterrows()]
     names = [area_label(a) for a in coal.area]
-    best = [best_case(r.CU, adv.risk(r.ymax)['level']) for _, r in coal.iterrows()]
+    best = [best_case(r.CU, adv.risk(r.ymax)['level'], now) for _, r in coal.iterrows()]
 
     act = coal[coal.actionable]
     with st.container(border=True):
@@ -73,9 +75,9 @@ def show_why(adv, row, i):
         return
     feats = adv.feature_ciu(row, area).reset_index(drop=True)
     f_sent = {k: feature_sentence(r, row) for k, r in feats.iterrows()}
-    f_best = {k: best_case(r.CU, adv.risk(r.ymax)['level']) for k, r in feats.iterrows()}
+    f_best = {k: best_case(r.CU, adv.risk(r.ymax)['level'], now) for k, r in feats.iterrows()}
     ciu_block([label(f) for f in feats.raw_feature], feats, f_sent,
-              f_best if area in coal[coal.actionable].area.values else None)
+              f_best if area in ACTIONABLE else None, [value(f, row[f]) for f in feats.raw_feature])
 
     feature = st.pills(T['why']['see_feature'], list(feats.raw_feature), format_func=label, key=f'feature_{i}_{area}')
     if feature:
@@ -86,13 +88,16 @@ def show_why(adv, row, i):
 # ---- What can help? ---------------------------------------------------------------
 
 def show_help(adv, row, i):
-    """Switch the money features and see the new risk. Returns the changed student for the next tab."""
+    """Switch what the advisor can act on and see the new risk. Returns the changed student for the next tab."""
     st.write(T['help']['intro'])
-    changes = {}
-    for col, f in zip(st.columns(len(MONEY_FEATURES)), MONEY_FEATURES):
-        changes[f] = int(col.toggle(label(f), value=bool(row[f]), key=f'{f}_{i}'))
+    cols = st.columns(len(MONEY_FEATURES) + 1)
+    changes = {f: int(col.toggle(label(f), value=bool(row[f]), key=f'{f}_{i}')) for col, f in zip(cols, MONEY_FEATURES)}
+    # First choice: on = choice no. 1; off = the student's own choice no. (2nd choice if they had the 1st)
+    own = row['Application order']
+    first = cols[-1].toggle(T['help']['first_choice'], value=own == FIRST_CHOICE, key=f'first_{i}')
+    changes['Application order'] = FIRST_CHOICE if first else (own if own != FIRST_CHOICE else FIRST_CHOICE + 1)
     new_row = adv.with_changes(row, changes)
-    changed = any(new_row[f] != row[f] for f in MONEY_FEATURES)
+    changed = any(new_row[f] != row[f] for f in changes)
 
     before, after = st.columns(2)
     with before:
@@ -103,9 +108,10 @@ def show_help(adv, row, i):
     if not changed:
         st.caption(T['help']['nothing_changed'])
         return new_row, changed
-    feats = adv.feature_ciu(new_row, 'Money').reset_index(drop=True)
+    feats = pd.concat([adv.feature_ciu(new_row, a) for a in ACTIONABLE], ignore_index=True)
     ciu_block([label(f) for f in feats.raw_feature], feats,
-              {k: feature_sentence(r, new_row) for k, r in feats.iterrows()})
+              {k: feature_sentence(r, new_row) for k, r in feats.iterrows()},
+              values=[value(f, new_row[f]) for f in feats.raw_feature])
     return new_row, changed
 
 

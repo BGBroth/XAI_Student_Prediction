@@ -49,6 +49,7 @@ hidden = "Personal details are not shown one by one."
 intro = "Switch what the university can help with and see what changes."
 now = "Now"
 after = "With these changes"
+first_choice = "Got first-choice course"
 nothing_changed = "Switch something above to see the effect."
 
 [student.next]
@@ -77,6 +78,10 @@ history = "In the past, {dropout:.0%} of students in this group dropped out."
 label = "Money"
 description = "Tuition fees, debts and scholarship"
 
+[areas."Course choice"]
+label = "Course choice"
+description = "Whether the student got the course they wanted most"
+
 [areas."Prior education"]
 label = "Prior education"
 description = "Previous degree, its grade and the admission grade"
@@ -87,7 +92,7 @@ description = "Age at enrollment and how the student applied"
 
 [areas."Study programme"]
 label = "Study programme"
-description = "Course, class time and how high the course was on their list"
+description = "Course and class time"
 
 [areas."Personal background"]
 label = "Personal background"
@@ -116,7 +121,7 @@ no_problem = "No clear problem"
 "Application mode" = "How they applied"
 "Course" = "Course"
 "Daytime/evening attendance" = "Class time"
-"Application order" = "Course was choice no. (0 = first)"
+"Application order" = "Course was choice no. (1 = first)"
 "Unemployment rate" = "Unemployment rate (%)"
 "Inflation rate" = "Inflation rate (%)"
 "GDP" = "GDP growth (%)"
@@ -143,6 +148,7 @@ favourable = "**{name}** {how} helps this student."
 [ciu.best_case]
 text = "If this were at its best, the student would be at **{level}**."
 already = "This is already at its best."
+same = "Even at its best, the student would still be at **{level}**."
 
 # ---- Charts -----------------------------------------------------------------
 

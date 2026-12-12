@@ -60,11 +60,12 @@ def feature_sentence(r, student_row):
     return ciu_sentence(f'{label(f)}: {value(f, student_row[f])}', r.CI, r.CU)
 
 
-def best_case(cu, best_risk_level):
+def best_case(cu, best_risk_level, current_risk_level):
     """What the student's risk would be if this area / feature were at its best value."""
+    t = TEXT['ciu']['best_case']
     if cu >= 0.99:
-        return TEXT['ciu']['best_case']['already']
-    return TEXT['ciu']['best_case']['text'].format(level=risk_label(best_risk_level))
+        return t['already']
+    return t['same' if best_risk_level == current_risk_level else 'text'].format(level=risk_label(best_risk_level))
 
 
 def compare_sentence(area, contrast, a, b):

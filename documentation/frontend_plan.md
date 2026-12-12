@@ -12,7 +12,7 @@ Stage 2 model (after the 1st semester). Explanations use **CIU only** (no SHAP).
 | Framework | Streamlit + Plotly. No separate backend. |
 | Explanations | CIU everywhere: coalition PI → feature PI inside a coalition → traversal of one feature. |
 | Grouping | Students in a risk group are grouped by their **main CIU problem**: the coalition with the most negative contextual influence (`Cinfl`). |
-| Actionable levers | Tuition fees up to date, Debtor, Scholarship. The course is **not** changed. |
+| Actionable levers | Tuition fees up to date, Debtor, Scholarship, and whether the student got their first-choice course (Application order = 1). The course itself is **not** changed. |
 | Next semester | Only the existing goal map (subjects passed × average grade) with similar peers. No presets. |
 | Compare | Contrastive CIU between two students (`ciu.CIU.contrastive_ciu`: `CI_a * (CU_a - CU_b)`), not two PI plots side by side. |
 | Personal data | Personal details (gender, nationality, parents, …) are not shown individually. Age, admission grade and other things the advisor knows are shown and can be traversed. |
@@ -26,9 +26,10 @@ Stage 2 model (after the 1st semester). Explanations use **CIU only** (no SHAP).
 | Coalition | Features | Container | Drill-down |
 |---|---|---|---|
 | Money | Tuition fees up to date, Debtor, Scholarship holder | Actionable | yes |
+| Course choice | Application order (1 = first choice) | Actionable | yes |
 | Prior education | Previous qualification, Previous qualification (grade), Admission grade | Context | yes |
 | Age & entry route | Age at enrollment, Application mode | Context | yes |
-| Study programme | Course, Daytime/evening attendance, Application order | Context | yes |
+| Study programme | Course, Daytime/evening attendance | Context | yes |
 | Personal background | Marital status, Gender, Nacionality, International, Displaced, Educational special needs, parents' qualification & occupation (4) | Context | **no**: one bar only, details hidden |
 | Economy | Unemployment rate, Inflation rate, GDP | Context | yes |
 
@@ -86,14 +87,15 @@ Ported and trimmed from `advisor_pipeline.py`, as one `Advisor` class (the app w
 
 ### 5. Charts (`app/charts.py`, Plotly)
 - Risk bar: one bar per risk group, drawn per column on a shared scale.
-- PI chart in py-ciu's overlap style: whole bar = importance (CI), solid part = CI × CU,
-  colour = utility level (red / amber / green, same three levels as the sentences), short label at the
-  bar end ("holds back" / "average" / "helps"), full sentence on hover.
+- PI chart in py-ciu's overlap style: neutral grey bar = importance (CI), coloured part = CI × CU.
+  Only the coloured part has a colour, on a soft continuous scale by utility (red = holds back,
+  grey = average, blue = helps). Label at the bar end: the student's value (features) and the
+  utility word, e.g. "**No** · holds back"; full sentence on hover.
 - Traversal: outlook for every value of one feature on a risk-zone background (line for numbers,
   bars for codes), student's value highlighted. The axis shows risk zones, never raw scores.
-- Contrast chart: diverging bars, blue = better off, red = worse off than the other student.
+- Contrast chart: diverging bars, soft blue = better off, soft red = worse off than the other student.
 - Goal map: subjects passed × average grade, cells tinted and labelled by risk zone, peers marker.
-- Colours: red / amber / green only mean bad / in between / good; everything else blue or grey.
+- Colours: red / amber / green only mean risk levels; utility and comparisons use the soft red–grey–blue scale.
 - **Done:** all charts checked on students 380, 9, 29 vs 22 on a scratch page.
 
 ### 6. Page 1: New Students (landing)
@@ -122,7 +124,10 @@ Ported and trimmed from `advisor_pipeline.py`, as one `Advisor` class (the app w
 - **Done:** 380 (Money → Tuition → traversal: "No" in high risk, "Yes" reaches low risk), 22, 33, 9.
 
 ### 9. Student – What can help (what-if)
-- Three toggles (tuition paid, owes money, scholarship), starting at the student's real values.
+- Four toggles (tuition paid, owes money, scholarship, got first-choice course), starting at the student's
+  real values. First choice off = the student's own choice no. (2nd choice if they had the 1st).
+  Effect of first choice in the model is small: over 284 students not on their first choice the
+  score rises by 0.008 on average (126 up, 60 down).
 - "Now" and "With these changes" risk cards, then the Money feature chart for the changed student.
 - **Done:** 380 with tuition paid and no debt goes from High to Low risk.
 

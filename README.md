@@ -48,6 +48,7 @@ Features are grouped into areas (coalitions) an advisor understands:
 | Area | Advisor can act? |
 |---|---|
 | Money (tuition, debt, scholarship) | yes |
+| Course choice (got their first-choice course) | yes |
 | Prior education, Age & entry route, Study programme, Economy | no, context |
 | Personal background | no, shown as one area only, details hidden |
 
