@@ -56,12 +56,9 @@ class Advisor:
         level = str(A.risk_level(score))
         return {'level': level, 'score': score, **(self.bands_1b if stage == '1b' else self.bands_s2)[level]}
 
-    def group(self, level, main_problem=None):
-        """Students of one risk level (optionally only one main problem), highest risk first."""
-        g = self.cohort[self.cohort.risk == level]
-        if main_problem is not None:
-            g = g[g.main_problem == main_problem]
-        return g.sort_values('score')
+    def group(self, level):
+        """Students of one risk level, highest risk first."""
+        return self.cohort[self.cohort.risk == level].sort_values('score')
 
     # ---- CIU -----------------------------------------------------------------
 

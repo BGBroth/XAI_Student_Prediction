@@ -6,6 +6,35 @@
 title = "Student Advisor"
 subtitle = "New Students"
 
+# ---- Pages ------------------------------------------------------------------
+
+[cohort]
+title = "New Students"
+intro = "{n} new students, grouped by their risk of dropping out."
+open = "Show students"
+
+[group]
+back = "← New Students"
+title = "{risk}: {n} students"
+by_problem = "Main problem"
+by_strength = "Main strength"
+all = "All"
+none = "None"
+pick = "Click a student to open their profile."
+
+[group.columns]
+student = "Student"
+course = "Course"
+age = "Age"
+admission = "Admission grade"
+tuition = "Tuition paid"
+debtor = "Owes money"
+scholarship = "Scholarship"
+
+[student]
+back = "← {risk} students"
+title = "Student #{id}"
+
 # ---- Risk groups ------------------------------------------------------------
 
 [risk.high]

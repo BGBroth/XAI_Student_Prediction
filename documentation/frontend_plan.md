@@ -85,20 +85,27 @@ Ported and trimmed from `advisor_pipeline.py`, as one `Advisor` class (the app w
 - **Done:** checked on students 380, 9, 22 and 29 vs 22.
 
 ### 5. Charts (`app/charts.py`, Plotly)
-- Risk overview (three groups with counts).
-- PI chart: one bar per coalition/feature, length = importance, colour = utility, with a sentence next to it.
-- Traversal: score over all values of one feature, student's value marked.
-- Contrast chart: diverging bars "better / worse than the other student" per coalition.
-- Goal map: subjects passed × average grade with risk zones and similar peers.
-- **Done when:** every chart renders for student 9 on a test page.
+- Risk overview: one bar split into the three groups, with counts.
+- PI chart in py-ciu's overlap style: whole bar = importance (CI), solid part = CI × CU,
+  colour = utility level (red / amber / green, same three levels as the sentences), short label at the
+  bar end ("holds back" / "average" / "helps"), full sentence on hover.
+- Traversal: outlook for every value of one feature on a risk-zone background (line for numbers,
+  bars for codes), student's value highlighted. The axis shows risk zones, never raw scores.
+- Contrast chart: diverging bars, blue = better off, red = worse off than the other student.
+- Goal map: subjects passed × average grade, cells tinted and labelled by risk zone, peers marker.
+- Colours: red / amber / green only mean bad / in between / good; everything else blue or grey.
+- **Done:** all charts checked on students 380, 9, 29 vs 22 on a scratch page.
 
 ### 6. Page 1: New Students (landing)
-- Three cards High / Medium / Low with number of students and historical dropout rate. One button each.
-- **Done when:** clicking "High risk" opens the group page.
+- Risk overview bar + three cards (badge, number, historical dropout rate, one button each; High is the primary button).
+- Navigation keeps the page in the URL (`?risk=high&area=Money&student=90`), so reload and back links work.
+- **Done:** clicking "Show students" opens the group page.
 
 ### 7. Page 2: Risk group
-- Sub-groups by main problem as cards ("Money: 62 students", …), then the student list of the chosen sub-group.
-- **Done when:** clicking a student opens the student page.
+- Segmented control with the main problems and counts (main *strength* for low risk), area description below.
+- Student table (course, age, admission grade, tuition, debt, scholarship), highest risk first;
+  clicking a row opens the student page. The main problem column is only shown under "All".
+- **Done:** high → Money (96) → student #90 → back to the filtered group; low risk shows strengths.
 
 ### 8. Page 3: Student – Why
 - Profile header: age, admission grade, programme, attendance, money status (no personal details).
