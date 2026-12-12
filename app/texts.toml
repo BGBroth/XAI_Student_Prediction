@@ -94,9 +94,25 @@ favourable = "**{name}** {how} helps this student."
 text = "If this were at its best, the student would be at **{level}**."
 already = "This is already at its best."
 
-[ciu.traverse]
-axis_score = "Outlook"
-student_value = "This student"
+# ---- Charts -----------------------------------------------------------------
+
+[charts]
+importance_axis = "How much this can change the outlook"
+outlook_axis = "Outlook"
+this_student = "This student"
+subjects_axis = "Subjects passed in the 1st semester"
+grade_axis = "Average grade (0–20)"
+peers = "Similar students who stayed"
+plan_hover = "Pass {approved} of {enrolled} subjects, average {grade:.1f} → {level}"
+
+[charts.utility]            # short label at the end of each bar, by utility
+unfavourable = "holds back"
+average = "average"
+favourable = "helps"
+
+[charts.compare]
+worse = "worse than #{b}"
+better = "better than #{b}"
 
 # ---- Comparing two students (contrastive CIU) -------------------------------
 

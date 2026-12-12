@@ -1,0 +1,150 @@
+"""Plotly charts of the advisor app. They take the tables from core.py and return a figure.
+
+Colours: red / amber / green only ever mean bad / in between / good (risk levels and how good the
+student's situation is). Everything else is blue or grey.
+"""
+import numpy as np
+import plotly.graph_objects as go
+
+from src.advisor import STAY_BANDS
+from wording import TEXT, level, risk_label
+
+T = TEXT['charts']
+UTILITY = ['unfavourable', 'average', 'favourable']
+RISKS = ['high', 'medium', 'low']
+
+RED, AMBER, GREEN = '#dc3c3d', '#fbb315', '#0aac23'
+RISK_COLOR = {'high': RED, 'medium': AMBER, 'low': GREEN}
+UTILITY_COLOR = dict(zip(UTILITY, [RED, AMBER, GREEN]))
+ZONE_TINT = {'high': '#fbe1e1', 'medium': '#fdf0cf', 'low': '#d9f2dc'}   # light versions for backgrounds
+UTILITY_TINT = dict(zip(UTILITY, ZONE_TINT.values()))
+BLUE, BLUE_LIGHT, TEXT_INK = '#2563eb', '#93b4f5', '#1e293b'
+
+# Outlook (model score) axis: show the risk zones instead of numbers
+ZONE_TICKS = dict(tickvals=[0.175, 0.5, 0.825], ticktext=[risk_label(r) for r in RISKS], range=[0, 1])
+
+
+def _layout(fig, height, **kw):
+    fig.update_layout(height=height, template='plotly_white', margin=dict(l=10, r=10, t=10, b=10),
+                      font=dict(color=TEXT_INK, size=13), showlegend=False,
+                      hoverlabel=dict(bgcolor='white', font_size=13))
+    fig.update_layout(**kw)
+    return fig
+
+
+def _utility(cu):
+    return level(cu, TEXT['ciu']['thresholds']['utility'], UTILITY)
+
+
+def _zones(fig, axis='y'):
+    """Light red / amber / green background bands for the risk zones of the outlook axis."""
+    for risk, lo, hi in zip(RISKS, STAY_BANDS, STAY_BANDS[1:]):
+        band = dict(y0=lo, y1=hi, x0=0, x1=1, xref='paper') if axis == 'y' else dict(x0=lo, x1=hi, y0=0, y1=1, yref='paper')
+        fig.add_shape(type='rect', fillcolor=ZONE_TINT[risk], line_width=0, layer='below', **band)
+
+
+# ---- cohort -------------------------------------------------------------------
+
+def risk_overview(counts):
+    """One bar split into the three risk groups. counts = {'high': 150, ...}"""
+    fig = go.Figure([go.Bar(y=[''], x=[counts[r]], orientation='h', name=risk_label(r), marker_color=RISK_COLOR[r],
+                            text=f'{counts[r]}  {risk_label(r)}', textposition='inside', insidetextanchor='middle',
+                            textfont=dict(color='white' if r != 'medium' else TEXT_INK),
+                            hovertemplate=f'{risk_label(r)}: {counts[r]}<extra></extra>',
+                            marker_line=dict(color='white', width=2)) for r in RISKS])
+    fig.update_xaxes(visible=False)
+    fig.update_yaxes(visible=False)
+    return _layout(fig, 70, barmode='stack', bargap=0)
+
+
+# ---- CIU ----------------------------------------------------------------------
+
+def importance_utility(names, ci, cu, sentences):
+    """CIU bars: whole bar = how much it can change the outlook (importance), solid part = how much of
+    that the student already has (importance x utility), colour = how good it is (utility)."""
+    ci, cu = np.asarray(ci, dtype=float), np.asarray(cu, dtype=float)
+    order = np.argsort(ci)                       # largest on top
+    names, ci, cu, sentences = np.asarray(names)[order], ci[order], cu[order], np.asarray(sentences)[order]
+    util = [_utility(u) for u in cu]
+    hover = [s.replace('**', '') for s in sentences]
+    fig = go.Figure([
+        go.Bar(y=names, x=ci, orientation='h', marker_color=[UTILITY_TINT[u] for u in util], width=0.7,
+               marker_line=dict(color=[UTILITY_COLOR[u] for u in util], width=1), hovertext=hover, hoverinfo='text',
+               text=[T['utility'][u] for u in util], textposition='outside', textfont=dict(color=TEXT_INK)),
+        go.Bar(y=names, x=ci * cu, orientation='h', marker_color=[UTILITY_COLOR[u] for u in util], width=0.4,
+               hovertext=hover, hoverinfo='text'),
+    ])
+    fig.update_xaxes(title=T['importance_axis'], showticklabels=False, range=[0, max(0.3, ci.max() * 1.3)])
+    fig.update_yaxes(tickfont=dict(size=14))
+    return _layout(fig, 70 + 46 * len(names), barmode='overlay')
+
+
+def traverse(tr, feature_label, categorical):
+    """Outlook for every value of one feature (core.Advisor.traverse), the student's value highlighted."""
+    me = tr[tr.is_student]
+    if categorical:                              # one horizontal bar per value
+        tr = tr.sort_values('score')
+        fig = go.Figure(go.Bar(y=tr.label, x=tr.score, orientation='h', width=0.6,
+                               marker_color=[BLUE if s else BLUE_LIGHT for s in tr.is_student],
+                               hovertemplate='%{y}<extra></extra>'))
+        _zones(fig, axis='x')
+        fig.update_xaxes(title=T['outlook_axis'], **ZONE_TICKS)
+        fig.update_yaxes(title=feature_label, type='category')
+        height = 90 + 28 * len(tr)
+    else:                                        # a line over the range of values
+        fig = go.Figure([
+            go.Scatter(x=tr.value, y=tr.score, mode='lines', line=dict(color=BLUE, width=2), hoverinfo='skip'),
+            go.Scatter(x=me.value, y=me.score, mode='markers+text', marker=dict(color=BLUE, size=12, line=dict(color='white', width=2)),
+                       text=[T['this_student']], textposition='top center', hovertemplate='%{x}<extra></extra>'),
+        ])
+        _zones(fig, axis='y')
+        fig.update_xaxes(title=feature_label)
+        fig.update_yaxes(title=T['outlook_axis'], **ZONE_TICKS)
+        height = 320
+    return _layout(fig, height)
+
+
+def contrast(names, values, b):
+    """Contrastive CIU of student a vs b: right = a is better off, left = a is worse off."""
+    order = np.argsort(np.abs(values))
+    names, values = np.asarray(names)[order], np.asarray(values)[order]
+    m = max(0.1, np.abs(values).max() * 1.15)
+    fig = go.Figure(go.Bar(y=names, x=values, orientation='h', width=0.5,
+                           marker_color=[BLUE if v > 0 else RED for v in values], hoverinfo='skip'))
+    fig.add_vline(x=0, line_color='#94a3b8', line_width=1)
+    for x, key, anchor in [(-m, 'worse', 'left'), (m, 'better', 'right')]:
+        fig.add_annotation(x=x, y=1.02, yref='paper', text=T['compare'][key].format(b=b), showarrow=False,
+                           xanchor=anchor, font=dict(color='#64748b'))
+    fig.update_xaxes(range=[-m, m], showticklabels=False, zeroline=False)
+    fig.update_yaxes(tickfont=dict(size=14))
+    return _layout(fig, 90 + 46 * len(names), margin=dict(l=10, r=10, t=30, b=10))
+
+
+# ---- next semester (Stage 2) --------------------------------------------------------
+
+def goal_map(grid, peers=None):
+    """Risk zone after the 1st semester for every plan: subjects passed (x) by average grade (y)."""
+    scores, approved, grades, enrolled = grid['scores'], grid['approved'], grid['grades'], grid['enrolled']
+    zone = np.digitize(scores, STAY_BANDS[1:-1])            # 0 high, 1 medium, 2 low
+    names = [risk_label(r) for r in RISKS]
+    hover = [[T['plan_hover'].format(approved=a, enrolled=enrolled, grade=g, level=names[zone[i, j]])
+              for j, a in enumerate(approved)] for i, g in enumerate(grades)]
+    colorscale = [[0, ZONE_TINT['high']], [0.33, ZONE_TINT['high']], [0.33, ZONE_TINT['medium']],
+                  [0.66, ZONE_TINT['medium']], [0.66, ZONE_TINT['low']], [1, ZONE_TINT['low']]]
+    xs = [f'{a} / {enrolled}' for a in approved]
+    fig = go.Figure(go.Heatmap(z=zone, x=xs, y=grades, zmin=0, zmax=2,
+                               colorscale=colorscale, showscale=False, xgap=2, ygap=2,
+                               hovertext=hover, hoverinfo='text'))
+    # zone names inside the cells, so the colour never carries the meaning alone
+    fig.add_trace(go.Scatter(x=xs * len(grades), y=np.repeat(grades, len(approved)), mode='text', hoverinfo='skip',
+                             text=[names[z].split()[0] for z in zone.ravel()],
+                             textfont=dict(size=10, color='#475569')))
+    if peers and peers['n'] and not np.isnan(peers['grade']):
+        fig.add_trace(go.Scatter(x=[f'{int(round(min(peers["approved"], enrolled)))} / {enrolled}'], y=[peers['grade']],
+                                 mode='markers', name=T['peers'], showlegend=True,
+                                 marker=dict(size=16, color='white', line=dict(color=BLUE, width=3)),
+                                 hovertemplate=T['peers'] + '<extra></extra>'))
+    fig.update_xaxes(title=T['subjects_axis'], type='category')
+    fig.update_yaxes(title=T['grade_axis'], dtick=1)
+    return _layout(fig, 140 + 26 * len(grades), showlegend=True, margin=dict(l=10, r=10, t=40, b=10),
+                   legend=dict(orientation='h', x=0, y=1.02, yanchor='bottom'))
