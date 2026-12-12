@@ -1,0 +1,30 @@
+# conda env create -f environment.yml
+# conda activate xai-advisor
+name: xai-advisor
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11        # 3.11+ needed: the app reads its texts with tomllib
+
+  # Models and data
+  - numpy>=2.4
+  - pandas>=3.1
+  - scikit-learn>=1.9
+  - scipy>=1.17
+  - joblib>=1.6
+
+  # Explanations
+  - shap>=0.51         # used by src/advisor.py and the notebooks
+
+  # Advisor app (streamlit comes from pip, see below)
+  - plotly>=7.1
+
+  # Notebooks
+  - matplotlib>=3.11
+  - ipywidgets>=8.1
+  - ipykernel
+
+  - pip
+  - pip:
+      - py-ciu==0.5.0.1   # not on conda; exact version because src/ciu_coalitions.py extends its sampler
+      - streamlit>=1.68   # conda-forge's streamlit pulls pydeck, which pins ipywidgets<8

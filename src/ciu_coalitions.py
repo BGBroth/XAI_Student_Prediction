@@ -81,7 +81,22 @@ VARIANTS = {
          'Origin': ['Nacionality', 'International', 'Displaced'],
          'Other personal': ['Gender', 'Educational special needs'],
          'Economy': ECONOMY}),
+    'F: advisor app (new students)': (
+        "Used in the advisor app. Money is the only thing the advisor can change. What the advisor "
+        "knows about the student (prior education, age, programme) gets its own group; personal "
+        "details are kept together in one group whose features are not shown one by one.",
+        {'Money': FINANCES,
+         'Prior education': SKILL,
+         'Age & entry route': ['Age at enrollment', 'Application mode'],
+         'Study programme': ['Course', 'Daytime/evening attendance', 'Application order'],
+         'Personal background': [f for f in PERSONAL if f != 'Age at enrollment'] + PARENTS,
+         'Economy': ECONOMY}),
 }
+
+# Advisor app: coalitions, which ones the advisor can act on, and which ones are not opened
+ADVISOR_APP = VARIANTS['F: advisor app (new students)'][1]
+ADVISOR_APP_ACTIONABLE = ['Money']
+ADVISOR_APP_HIDDEN = ['Personal background']
 
 
 # ---------------------------------------------------------------------------

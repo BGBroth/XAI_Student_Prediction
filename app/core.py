@@ -1,0 +1,203 @@
+"""Everything the app computes: risk, CIU explanations, what-if and the 1st-semester goal map.
+No plotting and no UI text here. Students are numbered 0..884 (test-set order).
+
+Usage:  adv = Advisor();  row = adv.student(9);  adv.coalition_ciu(row)
+"""
+import sys
+from pathlib import Path
+
+APP_DIR = Path(__file__).resolve().parent
+sys.path[:0] = [str(APP_DIR.parent), str(APP_DIR)]   # find src/ and train.py from anywhere
+
+import joblib
+import numpy as np
+import pandas as pd
+from ciu.CIU import contrastive_ciu
+
+from src import advisor as A
+from src import ciu_coalitions as K
+from src.train_stages import apply_onehot
+from train import BUNDLE_PATH, build_ciu
+
+COALITIONS = K.ADVISOR_APP                 # {name: [features]}
+ACTIONABLE = K.ADVISOR_APP_ACTIONABLE      # ['Money']
+HIDDEN = K.ADVISOR_APP_HIDDEN              # ['Personal background'], features not shown one by one
+MONEY_FEATURES = ['Tuition fees up to date', 'Debtor', 'Scholarship holder']
+
+SEM1 = {k: f'Curricular units 1st sem ({k})'
+        for k in ['credited', 'enrolled', 'evaluations', 'approved', 'grade', 'without evaluations']}
+PEER_FEATURES = ['Age at enrollment', 'Admission grade', 'Previous qualification (grade)',
+                 'Tuition fees up to date', 'Debtor', 'Scholarship holder', 'Daytime/evening attendance']
+
+
+class Advisor:
+    def __init__(self):
+        b = joblib.load(BUNDLE_PATH)
+        self.__dict__.update(b)            # model_1b, raw_test_1b, cohort, ... (see train.py)
+        self.ciu = build_ciu(self.model_1b, self.raw_train_1b, self.encoder_1b)
+        self.bands_1b = band_stats(self.cohort.score, self.cohort.dropped_out)
+        self.bands_s2 = band_stats(self.scores_test_s2, self.cohort.dropped_out)
+        self.courses = course_profiles(self.raw_train_s2)
+        self._cache = {}
+
+    # ---- students and risk -------------------------------------------------
+
+    def student(self, i):
+        """Original enrollment data of new student i (a Series)."""
+        return self.raw_test_1b.iloc[i].copy()
+
+    def score(self, row):
+        """Model score for staying (0..1). Not a probability: use risk() for what it means."""
+        X = apply_onehot(row.to_frame().T, self.encoder_1b)[self.columns_1b]
+        return float(A.staying_score(self.model_1b, X)[0])
+
+    def risk(self, score, stage='1b'):
+        """Risk level and how students in that level did historically."""
+        level = str(A.risk_level(score))
+        return {'level': level, 'score': score, **(self.bands_1b if stage == '1b' else self.bands_s2)[level]}
+
+    def group(self, level, main_problem=None):
+        """Students of one risk level (optionally only one main problem), highest risk first."""
+        g = self.cohort[self.cohort.risk == level]
+        if main_problem is not None:
+            g = g[g.main_problem == main_problem]
+        return g.sort_values('score')
+
+    # ---- CIU -----------------------------------------------------------------
+
+    def coalition_ciu(self, row):
+        """CIU per area (coalition). CI = how much the area can move the score, CU = how good the
+        student's current values are (0 worst, 1 best), Cinfl = CI * (CU - 0.5): pull down / up."""
+        key = tuple(row.round(4))
+        if key not in self._cache:
+            res = K.explain_coalitions(self.ciu, row, COALITIONS)
+            res = res.rename(columns={'concept': 'area'})[['area', 'CI', 'CU', 'Cinfl', 'ymin', 'ymax', 'members']]
+            res['actionable'] = res.area.isin(ACTIONABLE)
+            res['hidden'] = res.area.isin(HIDDEN)
+            self._cache[key] = res
+        return self._cache[key].copy()
+
+    def feature_ciu(self, row, area):
+        """CIU of each feature inside one area. CI_rel = share of the area's influence."""
+        res = K.drill_down(self.ciu, row, COALITIONS, area)
+        return res[['raw_feature', 'label', 'value', 'CI', 'CU', 'Cinfl', 'CI_rel', 'ymin', 'ymax']]
+
+    def traverse(self, row, feature, n=60):
+        """Score for every possible value of one feature, everything else kept as it is."""
+        if feature in self.ciu.category_mapping:
+            xs = np.array(self.ciu.category_mapping[feature], dtype=float)
+        else:
+            data = self.raw_train_1b[feature]
+            xs = np.linspace(data.quantile(0.01), data.quantile(0.99), n)
+            xs = np.unique(np.append(xs, float(row[feature])))   # include the student's own value
+        grid = pd.DataFrame([row] * len(xs)).astype(float)
+        grid[feature] = xs
+        return pd.DataFrame({
+            'value': xs,
+            'label': [A.decode(feature, x) for x in xs],
+            'score': self.ciu.predictor(grid)[:, 0],
+            'is_student': np.isclose(xs, float(row[feature])),
+        })
+
+    def compare(self, row_a, row_b, area=None):
+        """Contrastive CIU: per area (or per feature inside `area`), how much better (+) or worse (-)
+        student A's situation is than student B's: CI_a * (CU_a - CU_b)."""
+        if area is None:
+            a, b = self.coalition_ciu(row_a), self.coalition_ciu(row_b)
+            name = 'area'
+        else:
+            a, b = self.feature_ciu(row_a, area), self.feature_ciu(row_b, area)
+            name = 'label'
+        return pd.DataFrame({name: a[name], 'contrast': contrastive_ciu(a, b), 'CU_a': a.CU, 'CU_b': b.CU})
+
+    # ---- what-if -------------------------------------------------------------
+
+    @staticmethod
+    def with_changes(row, changes):
+        """Copy of the student with some values changed, e.g. {'Debtor': 0}."""
+        new = row.copy()
+        for f, v in changes.items():
+            new[f] = v
+        return new
+
+    # ---- 1st semester goal map (Stage 2 model) ---------------------------------
+
+    def score_s2(self, rows):
+        X = apply_onehot(rows, self.encoder_s2)[self.columns_s2]
+        return A.staying_score(self.model_s2, X)
+
+    def sem1_grid(self, row, enrolled=None):
+        """Stage 2 score for every plan (subjects passed x average grade) in the student's course."""
+        course = self.courses[int(row['Course'])]
+        if not course['has_data']:
+            return {'available': False}
+        enrolled = enrolled or course['enrolled']
+        approved = np.arange(1, enrolled + 1)
+        grades = np.arange(10.0, course['grade_max'] + 0.01, 0.5)
+        plans = [sem1_row(row, course, enrolled, a, g) for g in grades for a in approved]
+        scores = self.score_s2(pd.DataFrame(plans)[self.raw_train_s2.columns])
+        return {'available': True, 'enrolled': enrolled, 'approved': approved, 'grades': grades,
+                'scores': scores.reshape(len(grades), len(approved))}
+
+    def similar_peers(self, row, k=8):
+        """The k most similar earlier students of the same course who stayed, and how they did."""
+        stayed = (self.y_train == 0) & (self.raw_train_s2[SEM1['enrolled']].to_numpy() > 0)
+        same = stayed & (self.raw_train_1b['Course'].to_numpy() == row['Course'])
+        similar_risk = same & (np.abs(self.scores_train_1b - self.score(row)) <= 0.25)
+        pool = similar_risk if similar_risk.sum() >= k else same if same.sum() >= 5 else stayed
+
+        X = self.raw_train_1b.loc[pool, PEER_FEATURES].astype(float)
+        mean, std = X.mean(), X.std().replace(0, 1)
+        dist = (((X - mean) / std - (row[PEER_FEATURES].astype(float) - mean) / std) ** 2).sum(axis=1)
+        peers = self.raw_train_s2.loc[dist.nsmallest(k).index]
+        return {'n': len(peers),
+                'approved': float(peers[SEM1['approved']].median()),
+                'grade': float(peers.loc[peers[SEM1['grade']] > 0, SEM1['grade']].median())}
+
+
+# ---- helpers ---------------------------------------------------------------------
+
+def band_stats(scores, dropped_out):
+    """Per risk level: number of students and how many stayed / dropped out historically."""
+    levels = pd.cut(np.asarray(scores), A.STAY_BANDS, labels=A.RISK_LEVELS, include_lowest=True)
+    df = pd.DataFrame({'level': levels, 'dropped': np.asarray(dropped_out)})
+    return {lvl: {'n': int((df.level == lvl).sum()),
+                  'dropout_rate': float(df.dropped[df.level == lvl].mean()),
+                  'stay_rate': 1 - float(df.dropped[df.level == lvl].mean())}
+            for lvl in A.RISK_LEVELS}
+
+
+def course_profiles(raw_train_s2):
+    """Typical 1st-semester numbers per course, learned from earlier students of that course."""
+    profiles = {}
+    for code, g in raw_train_s2.groupby('Course'):
+        nz = g[g[SEM1['enrolled']] > 0]
+        has_data = (g[SEM1['enrolled']] == 0).mean() < 0.5 and len(nz) >= 5
+        if not has_data:
+            profiles[int(code)] = {'has_data': False}
+            continue
+        grades = nz.loc[nz[SEM1['grade']] > 0, SEM1['grade']]
+        enrolled = int(round(nz[SEM1['enrolled']].median()))
+        evaluations = {a: int(round(sub[SEM1['evaluations']].median()))
+                       for a, sub in nz.groupby(SEM1['approved']) if len(sub) >= 3}
+        profiles[int(code)] = {
+            'has_data': True,
+            'enrolled': enrolled,
+            'credited': int(round(nz[SEM1['credited']].median())),
+            'without_eval': int(round(nz[SEM1['without evaluations']].median())),
+            'grade_max': float(np.clip(np.round(grades.quantile(0.9) * 2) / 2, 13, 18)),
+            'evaluations': evaluations,    # typical number of exams for a number of subjects passed
+        }
+    return profiles
+
+
+def sem1_row(row, course, enrolled, approved, grade):
+    """Stage 2 input: the student's enrollment data plus one 1st-semester plan."""
+    d = row.astype(float).to_dict()
+    d[SEM1['credited']] = course['credited']
+    d[SEM1['enrolled']] = enrolled
+    d[SEM1['evaluations']] = max(approved, course['evaluations'].get(approved, enrolled))
+    d[SEM1['approved']] = approved
+    d[SEM1['grade']] = grade
+    d[SEM1['without evaluations']] = course['without_eval']
+    return d

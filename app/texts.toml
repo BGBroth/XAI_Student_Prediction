@@ -1,0 +1,5 @@
+# All texts shown in the advisor app. Keep code free of UI wording.
+
+[app]
+title = "Student Advisor"
+subtitle = "New Students"

@@ -2,3 +2,5 @@
 .vscode
 
 *.pyc
+# Trained models (created by app/train.py)
+models/
