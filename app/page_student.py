@@ -1,12 +1,13 @@
-"""One student: profile, why this risk (CIU), what can help (what-if) and the next semester (goal map)."""
+"""One student: profile, why this risk (SHAP and CIU), what can help (what-if) and the next semester (goal map)."""
 import pandas as pd
 import streamlit as st
 
 import charts
 import ui
 from core import ACTIONABLE, COALITIONS, FIRST_CHOICE, HIDDEN, MONEY_FEATURES
-from wording import (TEXT, area_label, area_sentence, best_case, compare_sentence, feature_sentence, label,
-                     risk_label, value)
+from wording import (TEXT, area_explanation, area_label, area_sentence, area_story, best_case, check_question,
+                     compare_records, compare_sentence, feature_sentence, grid_summary, highlights, label, risk_label,
+                     scenario_result, signed_points, value)
 
 T = TEXT['student']
 PROFILE_AREAS = ['Money', 'Course choice', 'Prior education', 'Age & entry route', 'Study programme']  # what the advisor knows
@@ -46,15 +47,79 @@ def profile(row, risk):
 def ciu_block(names, res, sentences, best=None, values=None):
     """CIU chart and the same information as sentences (largest score range first).
     sentences / best: {row index of res: text}; values: the student's value per row (features only)"""
-    ui.plot(charts.importance_utility(names, res.CI, res.CU, [sentences[k] for k in res.index], values))
-    order = res.CI.sort_values(ascending=False).index
-    for k in order:
-        st.markdown(f'- {sentences[k]}' + (f' {best[k]}' if best else ''))
+    # Give the existing bars a numeric text alternative without changing their scale.
+    ranges = {k: T['why']['range'].format(low=100 * r.ymin, score=100 * (r.ymin + r.CI * r.CU),
+                                        high=100 * r.ymax) for k, r in res.iterrows()}
+    hover = [f'{sentences[k]}<br>{ranges[k]}' for k in res.index]
+    ui.plot(charts.importance_utility(names, res.CI, res.CU, hover, values))
+    with st.expander(T['why']['ranges']):
+        for k in res.CI.sort_values(ascending=False).index:
+            st.markdown(f'- {sentences[k]} {ranges[k]}.' + (f' {best[k]}' if best else ''))
+
+
+def show_shap(row, i, score, reference, terms):
+    S = T['shap']
+    points = (100 * terms).sort_values(key=abs, ascending=False)
+    st.markdown(S['summary'].format(id=i, reference=100 * reference, net=points.sum(), score=100 * score))
+    st.caption(S['bands'])
+    st.caption(S['reference'])
+    show_all = st.checkbox(S['all'].format(count=len(points)), key=f'shap_all_{i}')
+    shown = points if show_all else points.head(6)
+    # Test positions are reset indices, so decode the profile directly, never by CSV index.
+    ui.plot(charts.shap_contributions([label(f) for f in shown.index],
+                                      [value(f, row[f]) for f in shown.index], shown.to_numpy()))
+    rest = points.iloc[len(shown):]
+    if not rest.empty:
+        st.caption(S['rest'].format(count=len(rest), net=rest.sum(),
+                                    positive=rest[rest > 0].sum(), negative=rest[rest < 0].sum()))
+    st.caption(S['limits'])
+
+
+def show_area(row, i, score, result, feats, reference, terms, lead):
+    """Keep the field evidence with its tested range. Offer the calculations on request."""
+    t = T['area']
+    members = terms.reindex(result.members)
+    if result.area != lead:
+        if result.area == 'Personal background':
+            st.caption(t['sensitive'])
+        elif result.CI >= 0.01 and members.notna().all():
+            st.markdown(highlights(row, members))
+        st.markdown(area_story(result, members))
+    st.caption(t['scale'].format(low=100 * result.ymin, score=100 * score, high=100 * result.ymax))
+    with st.expander(t['inspect']):
+        st.markdown(t['heading'].format(area=area_label(result.area), id=i,
+                                        reference=100 * reference, score=100 * score))
+        st.markdown(area_explanation(result, members))
+        if pd.notna(result.Cinfl):
+            st.caption(t['influence'].format(influence=signed_points(result.Cinfl)))
+        if members.notna().all():
+            flat = set(feats.loc[feats.CI == 0, 'raw_feature'])
+            st.markdown(t['fields'])
+            for f, term in members.sort_values(key=abs, ascending=False).items():
+                note = t['unchanged'] if f in flat else ''
+                st.markdown(f'- {label(f)} ({value(f, row[f])}) **{signed_points(term)}** {note}')
+        st.caption(t['limit'])
 
 
 def show_why(adv, row, i):
-    now = adv.risk(adv.score(row))['level']
+    score = adv.score(row)
+    now = adv.risk(score)['level']
     coal = adv.coalition_ciu(row).reset_index(drop=True)
+    reference, terms = adv.recorded_shap(i)
+    # Start with the area containing the largest individual contribution.
+    lead_field = terms.abs().idxmax()
+    lead = next(r for r in coal.itertuples() if lead_field in r.members)
+    why = T['why']
+    st.markdown(f"**{why['heading']}**")
+    st.markdown(highlights(row, terms, COALITIONS['Personal background']))
+    st.markdown(f"**{area_label(lead.area)}** · {area_story(lead, terms.reindex(lead.members))}")
+    st.markdown(why['check'].format(question=check_question(row)))
+    st.caption(why['low_limit' if now == 'low' else 'limit'])
+    if st.checkbox(T['shap']['title'], key=f'shap_{i}'):
+        with st.container(border=True):
+            show_shap(row, i, score, reference, terms)
+
+    st.markdown(f"**{why['explore']}**")
     sentences = [area_sentence(r) for _, r in coal.iterrows()]
     names = [area_label(a) for a in coal.area]
     best = [best_case(r.CI, r.CU, adv.risk(r.ymax)['level'], now) for _, r in coal.iterrows()]
@@ -78,6 +143,7 @@ def show_why(adv, row, i):
     if not area:
         return
     feats = adv.feature_ciu(row, area).reset_index(drop=True)
+    show_area(row, i, score, coal.loc[coal.area == area].iloc[0], feats, reference, terms, lead.area)
     f_sent = {k: feature_sentence(r, row) for k, r in feats.iterrows()}
     f_best = {k: best_case(r.CI, r.CU, adv.risk(r.ymax)['level'], now) for k, r in feats.iterrows()}
     st.caption(T['why']['detail'])
@@ -86,6 +152,8 @@ def show_why(adv, row, i):
 
     feature = st.pills(T['why']['see_feature'], list(feats.raw_feature), format_func=label, key=f'feature_{i}_{area}')
     if feature:
+        if feats.loc[feats.raw_feature == feature, 'CI'].iloc[0] == 0:
+            st.caption(TEXT['ciu']['sentence']['flat'].format(name=label(feature)))
         tr = adv.traverse(row, feature)
         categorical = feature in adv.ciu.category_mapping
         if not categorical:
@@ -106,16 +174,25 @@ def show_help(adv, row, i):
     first = cols[-1].toggle(T['help']['first_choice'].format(off=off), value=own == FIRST_CHOICE, key=f'first_{i}')
     changes['Application order'] = FIRST_CHOICE if first else off
     new_row = adv.with_changes(row, changes)
-    changed = any(new_row[f] != row[f] for f in changes)
-
+    changed = ' · '.join(f'{label(f)} ({value(f, row[f])} → {value(f, new_row[f])})'
+                         for f in changes if row[f] != new_row[f])
+    t = T['help']
+    recorded, scenario = adv.risk(adv.score(row)), adv.risk(adv.score(new_row))
+    if changed:
+        st.markdown(t['changes'].format(changes=changed))
+        st.markdown(scenario_result(recorded, scenario))
+        st.caption(t['scores'].format(before=100 * recorded['score'], after=100 * scenario['score']))
+    else:
+        st.caption(t['nothing_changed'])
+    st.caption(t['limit'])
     before, after = st.columns(2)
     with before:
-        ui.risk_card(adv.risk(adv.score(row)), T['help']['now'], key='now')
+        ui.risk_card(recorded, t['now'], key='now')
     with after:
-        ui.risk_card(adv.risk(adv.score(new_row)), T['help']['after'], key='after')
+        ui.risk_card(scenario, t['after'], key='after')
 
-    if not changed:
-        st.caption(T['help']['nothing_changed'])
+    st.markdown(f"**{t['explore']}**")
+    st.caption(t['bars'])
     feats = pd.concat([adv.feature_ciu(new_row, a) for a in ACTIONABLE], ignore_index=True)
     ciu_block([label(f) for f in feats.raw_feature], feats,
               {k: feature_sentence(r, new_row) for k, r in feats.iterrows()},
@@ -126,14 +203,21 @@ def show_help(adv, row, i):
 # ---- Next semester ------------------------------------------------------------------
 
 def show_next(adv, row, changed):
-    st.write(T['next']['intro'])
-    if changed:
-        st.caption(T['next']['with_changes'])
+    t = T['next']
+    st.write(t['intro'])
+    st.caption(t['with_changes'].format(changes=changed) if changed else t['recorded'])
     grid = adv.sem1_grid(row)
     if not grid['available']:
-        st.info(T['next']['unavailable'])
+        st.info(t['unavailable'])
         return
-    ui.plot(charts.goal_map(grid, adv.similar_peers(row)))
+    zones = charts.goal_zones(grid['scores'])
+    st.markdown(grid_summary([b for k, b in enumerate(charts.RISKS) if k in zones]))
+    peers = adv.similar_peers(row)
+    ui.plot(charts.goal_map(grid, peers))
+    if peers['n'] and pd.notna(peers['grade']):
+        with st.expander(t['ring']):
+            st.write(t['peers'].format(n=peers['n'], passes=peers['approved'],
+                                       grade=peers['grade'], load=grid['enrolled']))
 
 
 # ---- Compare ------------------------------------------------------------------------
@@ -141,7 +225,7 @@ def show_next(adv, row, changed):
 def show_compare(adv, row, i):
     """Compare relative score positions for the two recorded profiles."""
     C = T['compare']
-    st.write(C['intro'].format(a=i))
+    st.write(C['question'])
     left, right = st.columns([1, 2])
     level = left.segmented_control(C['group'], charts.RISKS, default='low', format_func=risk_label, key=f'cmp_level_{i}')
     if not level:
@@ -153,6 +237,8 @@ def show_compare(adv, row, i):
                             grade=raw.at[j, 'Admission grade']))
     st.caption(C['sorted'])
     other = adv.student(j)
+    st.write(compare_records(row, other))
+    st.caption(C['limit'])
 
     a, b = st.columns(2)
     with a:
@@ -164,10 +250,14 @@ def show_compare(adv, row, i):
 
     comp = adv.compare(row, other)
     largest = comp.contrast.abs().max()
-    if largest > 0:
-        st.markdown(C['summary'].format(a=i, b=j, area=area_label(comp.area[comp.contrast.abs().idxmax()])))
-    else:
-        st.markdown(C['no_difference'])
+    st.markdown(f"**{C['explore'].format(a=i, b=j)}**")
+    st.caption(C['chart'].format(a=i, b=j))
+    with st.expander(C['details']):
+        st.write(C['intro'].format(a=i))
+        if largest > 0:
+            st.markdown(C['summary'].format(a=i, b=j, area=area_label(comp.area[comp.contrast.abs().idxmax()])))
+        else:
+            st.markdown(C['no_difference'])
     area_chart = st.container()
 
     open_areas = [x for x in comp.area if x not in HIDDEN]
@@ -185,5 +275,6 @@ def show_compare(adv, row, i):
 def contrast_block(names, contrast, a, b, m):
     """Contrast chart and the same as sentences, biggest difference first."""
     ui.plot(charts.contrast(names, contrast, b, m))
-    for k in contrast.abs().sort_values(ascending=False).index:
-        st.markdown(f'- {compare_sentence(names[k], contrast[k], a, b)}')
+    with st.expander(T['compare']['words']):
+        for k in contrast.abs().sort_values(ascending=False).index:
+            st.markdown(f'- {compare_sentence(names[k], contrast[k], a, b)}')

@@ -50,6 +50,21 @@ def risk_bar(level, count, largest):
     return _layout(fig, 220, plot_bgcolor='rgba(0,0,0,0)', paper_bgcolor='rgba(0,0,0,0)')
 
 
+def shap_contributions(names, values, points):
+    """Signed score points, largest absolute contribution first."""
+    labels = [f'<b>{name}</b><br>{v}' for name, v in zip(names, values)]
+    extent = max(abs(points)) * 1.35 or 1
+    fig = go.Figure(go.Bar(
+        y=labels, x=points, orientation='h', width=0.55,
+        marker_color=[GREEN if p > 0 else RED if p < 0 else TRACK for p in points],
+        text=[f'{p:+.2f}' if abs(p) >= 0.005 or p == 0 else f'{p:+.2g}' for p in points],
+        textposition='outside', textfont=dict(color=TEXT_INK), cliponaxis=False,
+        hovertemplate='%{y}<br>%{x:+.4f}<extra></extra>'))
+    fig.update_yaxes(autorange='reversed', automargin=True)
+    fig.update_xaxes(range=[-extent, extent], zerolinecolor=TEXT_INK, title=T['shap_axis'])
+    return _layout(fig, 52 * len(points) + 80)
+
+
 # ---- CIU ----------------------------------------------------------------------
 
 def importance_utility(names, ci, cu, sentences, values=None):
@@ -118,10 +133,15 @@ def contrast(names, values, b, m):
 
 # ---- next semester (Stage 2) --------------------------------------------------------
 
+def goal_zones(scores):
+    """Shared by the map and its text summary, including both inclusive cutoffs."""
+    return np.digitize(scores, STAY_BANDS[1:-1], right=True)
+
+
 def goal_map(grid, peers=None):
     """Risk zone after the 1st semester for every plan: subjects passed (x) by average grade (y)."""
     scores, approved, grades, enrolled = grid['scores'], grid['approved'], grid['grades'], grid['enrolled']
-    zone = np.digitize(scores, STAY_BANDS[1:-1], right=True)  # match risk_level's right-closed bands
+    zone = goal_zones(scores)
     names = [risk_label(r) for r in RISKS]
     hover = [[T['plan_hover'].format(approved=a, enrolled=enrolled, grade=g, level=names[zone[i, j]])
               for j, a in enumerate(approved)] for i, g in enumerate(grades)]

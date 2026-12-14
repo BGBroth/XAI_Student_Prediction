@@ -1,4 +1,4 @@
-"""Everything the app computes: risk, CIU explanations, what-if and the 1st-semester goal map.
+"""Everything the app computes: risk, SHAP and CIU explanations, what-if and the 1st-semester goal map.
 No plotting and no UI text here.
 """
 import sys
@@ -39,16 +39,29 @@ class Advisor:
         self.bands_s2 = band_stats(self.scores_test_s2, self.cohort.dropped_out)
         self.courses = course_profiles(self.raw_train_s2)
         self._cache = {}
+        self._shap_cache = {}
 
     # ---- students and risk -------------------------------------------------
 
     def student(self, i):
         return self.raw_test_1b.iloc[i].copy()
 
+    def _encode_1b(self, row):
+        return apply_onehot(row.to_frame().T, self.encoder_1b)[self.columns_1b]
+
     def score(self, row):
         """Model score for staying (0..1)"""
-        X = apply_onehot(row.to_frame().T, self.encoder_1b)[self.columns_1b]
-        return float(A.staying_score(self.model_1b, X)[0])
+        return float(A.staying_score(self.model_1b, self._encode_1b(row))[0])
+
+    def recorded_shap(self, i):
+        """Class 0 reference and signed contributions for a recorded test position."""
+        if i not in self._shap_cache:
+            X = self._encode_1b(self.student(i))
+            explanation = A.shap_values(self.model_1b, X, outcome='stay')
+            terms = A.per_original_feature(explanation, self.encoder_1b.feature_names_in_).iloc[0]
+            self._shap_cache[i] = float(explanation.base_values[0]), terms
+        reference, terms = self._shap_cache[i]
+        return reference, terms.copy()
 
     def risk(self, score, stage='1b'):
         """Risk level and how students in that level did historically."""

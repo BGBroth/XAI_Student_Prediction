@@ -3,7 +3,7 @@ import math
 import tomllib
 from pathlib import Path
 
-from src.advisor import decode
+from src.advisor import decode, risk_level
 
 TEXT = tomllib.loads((Path(__file__).parent / 'texts.toml').read_text(encoding='utf-8'))
 _TH = TEXT['ciu']['thresholds']
@@ -57,6 +57,141 @@ def ciu_sentence(name, ci, cu):
 def area_sentence(r):
     """r = one row of core.Advisor.coalition_ciu(...)"""
     return ciu_sentence(area_label(r.area), r.CI, r.CU)
+
+
+def signed_points(x):
+    """Keep the sign of contributions smaller than the displayed precision."""
+    points = 100 * x
+    return f'{points:+.2g}' if 0 < abs(points) < 0.005 else f'{points:+.2f}'
+
+
+def _fact(row, f):
+    """Use the recorded value, including the negative state of binary fields."""
+    phrase = TEXT['student']['facts'].get(f)
+    if isinstance(phrase, list):
+        return phrase[int(row[f])]
+    v = value(f, row[f])
+    return phrase.format(v=v) if phrase else f'{label(f)} ({v})'
+
+
+def _join(items):
+    return ' and '.join(items) if len(items) < 3 else ', '.join(items[:-1]) + ' and ' + items[-1]
+
+
+def highlights(row, terms, background=()):
+    """Summarise both directions in the six leading fields of the SHAP chart."""
+    t = TEXT['student']['why']
+    top = terms.sort_values(key=abs, ascending=False).head(6)
+
+    def describe(group):
+        facts = [t['background'] if f in background else _fact(row, f) for f in group.index]
+        return _join(list(dict.fromkeys(facts))[:3])
+
+    higher, lower = describe(top[top < 0]), describe(top[top > 0])
+    if higher and lower:
+        return t['both'].format(higher=higher, lower=lower)
+    if higher or lower:
+        return t['higher' if higher else 'lower'].format(facts=higher or lower)
+    return ''
+
+
+def check_question(row):
+    fees, debt = row['Tuition fees up to date'], row['Debtor']
+    if not fees:
+        return TEXT['student']['why']['fees']
+    key = 'debt_fees' if debt else 'open'
+    return TEXT['student']['why'][key]
+
+
+def area_story(r, terms):
+    """Describe the signed total and tested alternatives without implying an intervention."""
+    t = TEXT['student']['area']
+    if terms.isna().any() or not all(map(math.isfinite, (r.CI, r.ymin, r.ymax))):
+        return t['missing']
+    if r.CI == 0:
+        return t['flat_plain']
+    lo, hi = map(risk_label, (risk_level(r.ymin), risk_level(r.ymax)))
+    parts = []
+    # One point is a display unit on the 0–100 scale, not an importance cutoff.
+    if r.CI < 0.01:
+        parts.append(t['little' if abs(terms.sum()) < 0.01 else 'narrow'])
+    elif abs(terms.sum()) < 0.01 and terms.max() >= 0.01 and terms.min() <= -0.01:
+        parts.append(t['balance'])
+    if lo != hi:
+        parts.append(t['bands'].format(first=lo, last=hi))
+    else:
+        parts.append(t['one_band'].format(band=lo))
+    if r.CI < 0.01:
+        return ' '.join(parts)
+    if r.CU == 1 or r.CU == 0:
+        parts.append(t['highest_plain' if r.CU == 1 else 'lowest_plain'])
+    elif position(r.CI, r.CU) in ('upper', 'lower'):
+        parts.append(t[position(r.CI, r.CU)])
+    return ' '.join(parts)
+
+
+def compare_records(a, b):
+    """Describe recorded similarities and differences without attributing the score gap."""
+    t = TEXT['student']['compare']
+    if a.Course == b.Course:
+        course = t['course'].format(course=value('Course', a.Course))
+    else:
+        course = t['courses'].format(a=a.name, b=b.name, first=value('Course', a.Course), second=value('Course', b.Course))
+    grades = t['grades'].format(a=a.name, b=b.name, first=a['Admission grade'], second=b['Admission grade'])
+    details = []
+    for row, other in [(a, b), (b, a)]:
+        facts = [fact for f, fact in t['money'].items() if row[f] and not other[f]]
+        if facts:
+            details.append(t['only'].format(id=row.name, facts=_join(facts)))
+    if not details:
+        details.append(t['match'])
+    elif a['Tuition fees up to date'] and b['Tuition fees up to date']:
+        details.insert(0, t['both'])
+    return ' '.join([course, grades, *details])
+
+
+def scenario_result(before, after):
+    t = TEXT['student']['help']
+    if before['score'] == after['score']:
+        return t['same_score']
+    bands = t['same_band' if before['level'] == after['level'] else 'new_band']
+    summary = bands.format(before=risk_label(before['level']), after=risk_label(after['level']))
+    if abs(after['score'] - before['score']) < 0.01:
+        return t['small'].format(bands=summary)
+    direction = t['more' if after['score'] > before['score'] else 'less']
+    return t['direction'].format(direction=direction, bands=summary)
+
+
+def grid_summary(bands):
+    t = TEXT['student']['next']
+    names = [risk_label(b) for b in bands]
+    if len(bands) == 1:
+        return t['only'].format(band=names[0]) + (' ' + t['low'] if bands == ['low'] else '')
+    return t['bands'].format(bands=_join(names)) + (' ' + t['no_low'] if 'low' not in bands else '')
+
+
+def area_explanation(r, terms):
+    """Sum the existing field attributions, without estimating new Shapley values."""
+    t = TEXT['student']['area']
+    if (not all(map(math.isfinite, terms)) or not math.isfinite(r.CI)
+            or (r.CI > 0 and not all(map(math.isfinite, (r.ymin, r.ymax, r.CU))))):
+        return t['missing']
+
+    net = terms.sum()
+    positive, negative = terms[terms > 0].sum(), terms[terms < 0].sum()
+    mixed = positive > 0 and negative < 0
+    attribution = t['offset' if mixed else 'net'].format(
+        net=signed_points(net), positive=signed_points(positive), negative=signed_points(negative))
+    if r.CI == 0:
+        return f"{attribution} {t['flat']}"
+
+    span = t['mixed' if mixed else 'span'].format(low=100 * r.ymin, high=100 * r.ymax, span=100 * r.CI)
+    where = 'lowest' if r.CU == 0 else 'highest' if r.CU == 1 else 'inside'
+    context = f"{span} {t[where].format(cu=r.CU)}"
+    if (net < 0 and r.CU > 0.5) or (net > 0 and r.CU < 0.5):
+        contrast = t['above' if r.CU > 0.5 else 'below']
+        context += ' ' + contrast.format(mid=100 * (r.ymin + r.ymax) / 2)
+    return f'{attribution}\n\n{context}'
 
 
 def feature_sentence(r, student_row):
