@@ -21,7 +21,7 @@ COALITIONS = K.ADVISOR_APP                 # {name: [features]}
 ACTIONABLE = K.ADVISOR_APP_ACTIONABLE      # ['Money', 'Course choice']
 HIDDEN = K.ADVISOR_APP_HIDDEN              # areas whose features are not shown one by one (none for now)
 MONEY_FEATURES = ['Tuition fees up to date', 'Debtor', 'Scholarship holder']
-FIRST_CHOICE = 1                           # 'Application order' of a first-choice course (1..6 in the data)
+FIRST_CHOICE = 1                           # Existing switch code for 'Application order'
 
 SEM1 = {k: f'Curricular units 1st sem ({k})'
         for k in ['credited', 'enrolled', 'evaluations', 'approved', 'grade', 'without evaluations']}
@@ -73,36 +73,37 @@ class Advisor:
         return self._cache[key].copy()
 
     def feature_ciu(self, row, area):
-        """CIU of each feature inside one area. CI_rel = share of the area's influence."""
+        """Single-feature CIU. CI_rel compares spans only where the estimated ranges nest."""
         res = K.drill_down(self.ciu, row, COALITIONS, area)
         return res[['raw_feature', 'label', 'value', 'CI', 'CU', 'Cinfl', 'CI_rel', 'ymin', 'ymax']]
 
     def traverse(self, row, feature, n=60):
-        """Score for every possible value of one feature, everything else kept as it is."""
+        """Scores over a one-feature grid, including the recorded value even for unseen codes."""
         if feature in self.ciu.category_mapping:
             xs = np.array(self.ciu.category_mapping[feature], dtype=float)
         else:
             data = self.raw_train_1b[feature]
             xs = np.linspace(data.quantile(0.01), data.quantile(0.99), n)
-            xs = np.unique(np.append(xs, float(row[feature])))   # include the student's own value
+        xs = np.unique(np.append(xs, float(row[feature])))
         grid = pd.DataFrame([row] * len(xs)).astype(float)
         grid[feature] = xs
         return pd.DataFrame({
             'value': xs,
             'label': [A.decode(feature, x) for x in xs],
             'score': self.ciu.predictor(grid)[:, 0],
-            'is_student': np.isclose(xs, float(row[feature])),
+            'is_student': xs == float(row[feature]),
         })
 
     def compare(self, row_a, row_b, area=None):
-        """Contrastive CIU"""
+        """CI(A) times the difference in relative positions. A flat range has no position."""
         if area is None:
             a, b = self.coalition_ciu(row_a), self.coalition_ciu(row_b)
             name = 'area'
         else:
             a, b = self.feature_ciu(row_a, area), self.feature_ciu(row_b, area)
             name = 'raw_feature'
-        return pd.DataFrame({name: a[name], 'contrast': contrastive_ciu(a, b), 'CU_a': a.CU, 'CU_b': b.CU})
+        contrast = contrastive_ciu(a, b).where((a.CI > 0) & (b.CI > 0))
+        return pd.DataFrame({name: a[name], 'contrast': contrast, 'CU_a': a.CU, 'CU_b': b.CU})
 
     def similar_students(self, row, level):
         """New students of one risk level, most similar first. Similar = close in what cannot be

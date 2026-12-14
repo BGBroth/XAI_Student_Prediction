@@ -9,25 +9,25 @@ title = "Student Advisor"
 
 [cohort]
 title = "New Students"
-intro = "{n} new students, grouped by their risk of dropping out."
+intro = "{n} test records grouped by modelled dropout risk. Non-dropout includes both graduates and students still enrolled. Group rates describe recorded outcomes. Individual probabilities have not been verified."
 open = "Show students"
 
 [group]
 back = "← New Students"
 title = "{risk}: {n} students"
-by_problem = "Main problem"
-by_strength = "Main strength"
+by_problem = "Furthest below midpoint"
+by_strength = "Furthest above midpoint"
 all = "All"
 none = "None"
-pick = "Click a student to open their profile."
+pick = "Each area has its own tested score range. The filter uses the largest gap from an area’s midpoint in the indicated direction. Click a student to open their profile."
 
 [group.columns]
 student = "Student"
 course = "Course"
 age = "Age"
 admission = "Admission grade"
-tuition = "Tuition paid"
-debtor = "Owes money"
+tuition = "Fees up to date"
+debtor = "Debt recorded"
 scholarship = "Scholarship"
 
 [student]
@@ -41,46 +41,50 @@ next = "Next semester"
 compare = "Compare"
 
 [student.why]
+intro = "Higher non-dropout scores mean lower modelled dropout risk. Each grey bar spans the scores tested for one area. The fill runs from the minimum to the current score. Its colour shows position within that range. These tests describe the model’s behaviour and cannot establish causes."
+detail = "Each field is tested alone. This can include combinations outside the area’s tests. Bar lengths use the same score scale throughout."
+grid = "The dot marks the recorded value. The curve tests the middle 98% of training values plus this point, so its range can differ from the bar."
 look_closer = "Look closer at"
-see_feature = "How does the outlook change with"
+see_feature = "How does the model score vary with"
 hidden = "Personal details are not shown one by one."
 
 [student.help]
-intro = "Switch what the university can help with and see what changes."
-now = "Now"
-after = "With these changes"
-first_choice = "Got first-choice course"
-nothing_changed = "Switch something above to see the effect."
+intro = "Try hypothetical inputs. The model cannot tell us whether an intervention would work. Some combinations may be unrealistic. The bars show how the score varies around the selected scenario."
+now = "Recorded inputs"
+after = "Hypothetical inputs"
+first_choice = "Application order code 1 (off = {off:.0f})"
+nothing_changed = "The inputs match the record. Switch a value to compare model risk bands."
 
 [student.compare]
-intro = "Compare this student with another one, e.g. a similar student who is doing well."
+intro = "Using the recorded inputs, each bar compares where the two scores sit in their own tested ranges. A wider range for #{a} gives that difference more weight. The bars cannot be added to explain the overall score gap."
 group = "Compare with a student at"
 student = "Student"
 option = "#{id} · {course} · age {age:.0f} · admission grade {grade:.0f}"
-sorted = "Most similar students first (age, grades, same course)."
+sorted = "Sorted by age and grade similarity, with preference for the same course."
 card = "Student #{id}"
 open = "Open student #{id} →"
-summary = "**#{a}** and **#{b}** differ most in **{area}**."
+summary = "Largest weighted difference for **#{a}** relative to **#{b}** in **{area}**."
+no_difference = "No difference found in the areas that could be compared."
 look_closer = "Look closer at"
 
 [student.next]
-intro = "Which 1st-semester results bring this student to low risk? Each cell is one possible result."
-with_changes = "Includes the changes from **What can help?**"
-unavailable = "There is no 1st-semester data for this course, so no goal map can be shown."
+intro = "This map uses a separate model. Each cell shows a risk band for hypothetical first-semester passes and grades. Other inputs use typical course results. No combination guarantees an outcome. The ring summarises training records with no recorded dropout. Median passes are rounded and capped at the displayed load."
+with_changes = "Includes hypothetical inputs from **What can help?**"
+unavailable = "There is insufficient first-semester data for this course to show a goal map."
 
 # ---- Risk groups ------------------------------------------------------------
 
 [risk.high]
 label = "High risk"
-history = "In the past, {dropout:.0%} of students in this group dropped out."
+history = "Recorded dropout in this test group was {dropout:.0%}."
 
 [risk.medium]
 label = "Medium risk"
-history = "In the past, {dropout:.0%} of students in this group dropped out."
+history = "Recorded dropout in this test group was {dropout:.0%}."
 
 [risk.low]
 label = "Low risk"
-history = "In the past, {dropout:.0%} of students in this group dropped out."
+history = "Recorded dropout in this test group was {dropout:.0%}."
 
 # ---- Areas (CIU coalitions) -------------------------------------------------
 # Keys must match the coalition names in src/ciu_coalitions.py (ADVISOR_APP).
@@ -91,11 +95,11 @@ description = "Tuition fees, debts and scholarship"
 
 [areas."Course choice"]
 label = "Course choice"
-description = "Whether the student got the course they wanted most"
+description = "Recorded application order"
 
 [areas."Prior education"]
 label = "Prior education"
-description = "Previous degree, its grade and the admission grade"
+description = "Previous qualification, its grade and the admission grade"
 
 [areas."Age & entry route"]
 label = "Age & entry route"
@@ -107,90 +111,90 @@ description = "Course and class time"
 
 [areas."Personal background"]
 label = "Personal background"
-description = "Family, origin and personal situation. Not shown in detail."
+description = "Family, origin and personal situation."
 
 [areas."Economy"]
 label = "Economy"
 description = "Unemployment, inflation and growth when the student enrolled"
 
 [containers]
-actionable = "What you can work on"
-context = "Background (cannot be changed)"
+actionable = "Areas to explore in scenarios"
+context = "Other context"
 
 # ---- Features ---------------------------------------------------------------
 # Only features that are shown in the app. Values come from src/codebook.py.
 
 [features]
-"Tuition fees up to date" = "Tuition fees paid"
-"Debtor" = "Owes money to the university"
+"Tuition fees up to date" = "Tuition fees up to date"
+"Debtor" = "Debt recorded"
 "Scholarship holder" = "Has a scholarship"
-"Previous qualification" = "Previous degree"
+"Previous qualification" = "Previous qualification"
 "Nacionality" = "Nationality"
 "International" = "International student"
-"Displaced" = "Lives away from home"
+"Displaced" = "Displaced"
 "Educational special needs" = "Special educational needs"
-"Previous qualification (grade)" = "Grade of previous degree (0–200)"
+"Previous qualification (grade)" = "Previous qualification grade (0–200)"
 "Admission grade" = "Admission grade (0–200)"
 "Age at enrollment" = "Age at enrollment"
 "Application mode" = "How they applied"
 "Course" = "Course"
 "Daytime/evening attendance" = "Class time"
-"Application order" = "Course was choice no. (1 = first)"
+"Application order" = "Application order code"
 "Unemployment rate" = "Unemployment rate (%)"
 "Inflation rate" = "Inflation rate (%)"
 "GDP" = "GDP growth (%)"
 
 # ---- CIU in words -----------------------------------------------------------
-# Importance (CI): how much an area / feature can change the outlook (0..1).
-# Utility (CU): how good the student's current situation is in it (0 = worst, 1 = best).
-
+# CI is the tested non-dropout score span. CU is the relative position when CI > 0.
 [ciu.thresholds]
-importance = [0.15, 0.35]   # below 0.15 small, below 0.35 moderate, above large
-utility = [0.35, 0.65]      # below 0.35 unfavourable, below 0.65 average, above favourable
-contrast = [0.05, 0.15]     # below 0.05 about the same, below 0.15 a bit, above clearly
+importance = [0.15, 0.35]
+utility = [0.35, 0.65]
+contrast = [0.05, 0.15]
 
-[ciu.how]                   # filled into {how}, by importance
-small = "slightly"
-moderate = "clearly"
-large = "strongly"
+[ciu.width]
+small = "narrow"
+moderate = "moderate"
+large = "wide"
 
-[ciu.sentence]              # by utility
-unfavourable = "**{name}** {how} holds this student back."
-average = "**{name}** is about average for this student."
-favourable = "**{name}** {how} helps this student."
+[ciu.sentence]
+flat = "**{name}** — The model score stayed the same across all tested values."
+lower = "**{name}** — The score is in the lower part of a {width} tested range."
+middle = "**{name}** — The score is near the middle of a {width} tested range."
+upper = "**{name}** — The score is in the upper part of a {width} tested range."
 
 [ciu.best_case]
-text = "If this were at its best, the student would be at **{level}**."
-already = "This is already at its best."
-same = "Even at its best, the student would still be at **{level}**."
+text = "The highest tested score falls in **{level}**."
+already = "This is the highest score tested here."
+same = "The highest tested score is also in **{level}**."
 
 # ---- Charts -----------------------------------------------------------------
 
 [charts]
-importance_axis = "How much this can change the outlook"
-outlook_axis = "Outlook"
+importance_axis = "Range of non-dropout scores tested"
+outlook_axis = "Non-dropout score (shown by risk band)"
 this_student = "This student"
 subjects_axis = "Subjects passed in the 1st semester"
 grade_axis = "Average grade (0–20)"
-peers = "Similar students who stayed"
-plan_hover = "Pass {approved} of {enrolled} subjects, average {grade:.1f} → {level}"
+peers = "Peer medians (passes capped)"
+plan_hover = "{approved} of {enrolled} passed, average {grade:.1f} · Model band — {level}"
 
-[charts.utility]            # short label at the end of each bar, by utility
-unfavourable = "holds back"
-average = "average"
-favourable = "helps"
+[charts.utility]
+flat = "no score change"
+lower = "lower part"
+middle = "near middle"
+upper = "upper part"
 
 [charts.compare]
-worse = "worse than #{b}"
-better = "better than #{b}"
+lower = "lower position than #{b}"
+higher = "higher position than #{b}"
 
-# ---- Comparing two students (contrastive CIU) -------------------------------
-
-[compare.how]               # filled into {how}, by size of the difference
-moderate = "a bit"
-large = "clearly"
+[compare.how]
+small = "small"
+moderate = "moderate"
+large = "large"
 
 [compare.sentence]
-worse = "In **{name}**, #{a} is {how} worse off than #{b}."
-better = "In **{name}**, #{a} is {how} better off than #{b}."
-same = "In **{name}**, both are about the same."
+lower = "In **{name}**, the relative score position is lower for #{a} than for #{b} ({how} weighted difference)."
+higher = "In **{name}**, the relative score position is higher for #{a} than for #{b} ({how} weighted difference)."
+same = "In **{name}**, the two scores have the same relative position."
+flat = "In **{name}**, at least one score did not vary, so relative positions cannot be compared."

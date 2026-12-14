@@ -1,17 +1,14 @@
 """Plotly charts of the advisor app. They take the tables from core.py and return a figure.
 
-Colours: red / amber / green always mean bad / in between / good: risk levels, how good the
-student's situation is (CIU utility) and comparisons. Everything else is blue or grey.
+Red to green means higher to lower dropout risk, or lower to higher relative score position.
 """
 import numpy as np
 import plotly.graph_objects as go
-from plotly.colors import sample_colorscale
 
 from src.advisor import STAY_BANDS
-from wording import TEXT, level, risk_label
+from wording import TEXT, position, risk_label
 
 T = TEXT['charts']
-UTILITY = ['unfavourable', 'average', 'favourable']
 RISKS = ['high', 'medium', 'low']
 
 RED, AMBER, GREEN = '#dc3c3d', '#fbb315', '#0aac23'
@@ -19,7 +16,7 @@ RISK_COLOR = {'high': RED, 'medium': AMBER, 'low': GREEN}
 ZONE_TINT = {'high': '#fbe1e1', 'medium': '#fdf0cf', 'low': '#d9f2dc'}   # light versions for backgrounds
 BLUE, BLUE_LIGHT, TEXT_INK = '#2563eb', '#93b4f5', '#1e293b'
 TRACK, TRACK_LINE = '#f1f4f8', '#d5dce5'                                 # neutral importance bar
-UTILITY_SCALE = [[0, RED], [0.5, AMBER], [1, GREEN]]                      # utility 0 (worst) .. 1 (best), as in CIU
+UTILITY_COLOR = {'flat': TRACK, 'lower': RED, 'middle': AMBER, 'upper': GREEN}
 
 # Outlook (model score) axis: show the risk zones instead of numbers
 ZONE_TICKS = dict(tickvals=[0.175, 0.5, 0.825], ticktext=[risk_label(r) for r in RISKS], range=[0, 1])
@@ -31,10 +28,6 @@ def _layout(fig, height, **kw):
                       hoverlabel=dict(bgcolor='white', font_size=13))
     fig.update_layout(**kw)
     return fig
-
-
-def _utility(cu):
-    return level(cu, TEXT['ciu']['thresholds']['utility'], UTILITY)
 
 
 def _zones(fig, axis='y'):
@@ -60,22 +53,20 @@ def risk_bar(level, count, largest):
 # ---- CIU ----------------------------------------------------------------------
 
 def importance_utility(names, ci, cu, sentences, values=None):
-    """CIU bars: neutral grey bar = how much it can change the outlook (importance), coloured part =
-    how much of that the student already has (importance x utility). Only the coloured part has a
-    colour, on a scale by utility: red = holds back, yellow = average, green = helps.
+    """Grey = tested score span. Fill = score minus minimum, coloured by relative position.
     values: the student's value per bar (features only), written at the end of the bar."""
     ci, cu = np.asarray(ci, dtype=float), np.asarray(cu, dtype=float)
     order = np.argsort(ci)                       # largest on top
     names, ci, cu, sentences = np.asarray(names)[order], ci[order], cu[order], np.asarray(sentences)[order]
-    words = [T['utility'][_utility(u)] for u in cu]
+    positions = [position(c, u) for c, u in zip(ci, cu)]
+    words = [T['utility'][p] for p in positions]
     labels = words if values is None else [f'<b>{v}</b> · {w}' for v, w in zip(np.asarray(values)[order], words)]
     hover = [s.replace('**', '') for s in sentences]
     fig = go.Figure([
         go.Bar(y=names, x=ci, orientation='h', marker_color=TRACK, marker_line=dict(color=TRACK_LINE, width=1),
                width=0.7, hovertext=hover, hoverinfo='text', text=labels, textposition='outside',
                textfont=dict(color=TEXT_INK), cliponaxis=False),
-        # at least a thin sliver, so 'worst value' (utility 0) still shows its colour
-        go.Bar(y=names, x=np.maximum(ci * cu, 0.006), orientation='h', marker_color=sample_colorscale(UTILITY_SCALE, cu), width=0.4,
+        go.Bar(y=names, x=ci * cu, orientation='h', marker_color=[UTILITY_COLOR[p] for p in positions], width=0.4,
                hovertext=hover, hoverinfo='text'),
     ])
     # Same scale in every CIU chart (importance is 0..1), so bars can be compared across charts
@@ -110,14 +101,14 @@ def traverse(tr, feature_label, categorical):
 
 
 def contrast(names, values, b, m):
-    """Contrastive CIU of student a vs b: right = a is better off, left = a is worse off.
+    """Contrastive CIU: right = higher relative position, left = lower.
     m = half the x range; the area chart and its drill-down use the same m, so bars compare."""
-    order = np.argsort(np.abs(values))
+    order = np.argsort(np.nan_to_num(np.abs(values)))
     names, values = np.asarray(names)[order], np.asarray(values)[order]
     fig = go.Figure(go.Bar(y=names, x=values, orientation='h', width=0.5,
-                           marker_color=[GREEN if v > 0 else RED for v in values], hoverinfo='skip'))
+                           marker_color=[GREEN if v > 0 else RED if v < 0 else TRACK for v in values], hoverinfo='skip'))
     fig.add_vline(x=0, line_color='#94a3b8', line_width=1)
-    for x, key, anchor in [(-m, 'worse', 'left'), (m, 'better', 'right')]:
+    for x, key, anchor in [(-m, 'lower', 'left'), (m, 'higher', 'right')]:
         fig.add_annotation(x=x, y=1.02, yref='paper', text=T['compare'][key].format(b=b), showarrow=False,
                            xanchor=anchor, font=dict(color='#64748b'))
     fig.update_xaxes(range=[-m, m], showticklabels=False, zeroline=False)
@@ -130,7 +121,7 @@ def contrast(names, values, b, m):
 def goal_map(grid, peers=None):
     """Risk zone after the 1st semester for every plan: subjects passed (x) by average grade (y)."""
     scores, approved, grades, enrolled = grid['scores'], grid['approved'], grid['grades'], grid['enrolled']
-    zone = np.digitize(scores, STAY_BANDS[1:-1])            # 0 high, 1 medium, 2 low
+    zone = np.digitize(scores, STAY_BANDS[1:-1], right=True)  # match risk_level's right-closed bands
     names = [risk_label(r) for r in RISKS]
     hover = [[T['plan_hover'].format(approved=a, enrolled=enrolled, grade=g, level=names[zone[i, j]])
               for j, a in enumerate(approved)] for i, g in enumerate(grades)]

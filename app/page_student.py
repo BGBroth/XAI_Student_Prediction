@@ -44,7 +44,7 @@ def profile(row, risk):
 # ---- Why this risk? ---------------------------------------------------------------
 
 def ciu_block(names, res, sentences, best=None, values=None):
-    """CIU chart and the same information as sentences (largest influence first).
+    """CIU chart and the same information as sentences (largest score range first).
     sentences / best: {row index of res: text}; values: the student's value per row (features only)"""
     ui.plot(charts.importance_utility(names, res.CI, res.CU, [sentences[k] for k in res.index], values))
     order = res.CI.sort_values(ascending=False).index
@@ -57,8 +57,9 @@ def show_why(adv, row, i):
     coal = adv.coalition_ciu(row).reset_index(drop=True)
     sentences = [area_sentence(r) for _, r in coal.iterrows()]
     names = [area_label(a) for a in coal.area]
-    best = [best_case(r.CU, adv.risk(r.ymax)['level'], now) for _, r in coal.iterrows()]
+    best = [best_case(r.CI, r.CU, adv.risk(r.ymax)['level'], now) for _, r in coal.iterrows()]
 
+    st.caption(T['why']['intro'])
     act = coal[coal.actionable]
     with st.container(border=True):
         st.subheader(TEXT['containers']['actionable'])
@@ -78,27 +79,32 @@ def show_why(adv, row, i):
         return
     feats = adv.feature_ciu(row, area).reset_index(drop=True)
     f_sent = {k: feature_sentence(r, row) for k, r in feats.iterrows()}
-    f_best = {k: best_case(r.CU, adv.risk(r.ymax)['level'], now) for k, r in feats.iterrows()}
+    f_best = {k: best_case(r.CI, r.CU, adv.risk(r.ymax)['level'], now) for k, r in feats.iterrows()}
+    st.caption(T['why']['detail'])
     ciu_block([label(f) for f in feats.raw_feature], feats, f_sent,
               f_best if area in ACTIONABLE else None, [value(f, row[f]) for f in feats.raw_feature])
 
     feature = st.pills(T['why']['see_feature'], list(feats.raw_feature), format_func=label, key=f'feature_{i}_{area}')
     if feature:
         tr = adv.traverse(row, feature)
-        ui.plot(charts.traverse(tr, label(feature), feature in adv.ciu.category_mapping))
+        categorical = feature in adv.ciu.category_mapping
+        if not categorical:
+            st.caption(T['why']['grid'])
+        ui.plot(charts.traverse(tr, label(feature), categorical))
 
 
 # ---- What can help? ---------------------------------------------------------------
 
 def show_help(adv, row, i):
-    """Switch what the advisor can act on and see the new risk. Returns the changed student for the next tab."""
+    """Compare hypothetical inputs and pass the scenario on to the next tab."""
     st.write(T['help']['intro'])
     cols = st.columns(len(MONEY_FEATURES) + 1)
     changes = {f: int(col.toggle(label(f), value=bool(row[f]), key=f'{f}_{i}')) for col, f in zip(cols, MONEY_FEATURES)}
-    # First choice: on = choice no. 1; off = the student's own choice no. (2nd choice if they had the 1st)
+    # Off restores the recorded code, or uses 2 if the recorded code was 1.
     own = row['Application order']
-    first = cols[-1].toggle(T['help']['first_choice'], value=own == FIRST_CHOICE, key=f'first_{i}')
-    changes['Application order'] = FIRST_CHOICE if first else (own if own != FIRST_CHOICE else FIRST_CHOICE + 1)
+    off = own if own != FIRST_CHOICE else FIRST_CHOICE + 1
+    first = cols[-1].toggle(T['help']['first_choice'].format(off=off), value=own == FIRST_CHOICE, key=f'first_{i}')
+    changes['Application order'] = FIRST_CHOICE if first else off
     new_row = adv.with_changes(row, changes)
     changed = any(new_row[f] != row[f] for f in changes)
 
@@ -133,9 +139,9 @@ def show_next(adv, row, changed):
 # ---- Compare ------------------------------------------------------------------------
 
 def show_compare(adv, row, i):
-    """Contrastive CIU: in which areas is this student better / worse off than another student?"""
+    """Compare relative score positions for the two recorded profiles."""
     C = T['compare']
-    st.write(C['intro'])
+    st.write(C['intro'].format(a=i))
     left, right = st.columns([1, 2])
     level = left.segmented_control(C['group'], charts.RISKS, default='low', format_func=risk_label, key=f'cmp_level_{i}')
     if not level:
@@ -157,14 +163,21 @@ def show_compare(adv, row, i):
         ui.link_button(C['open'].format(id=j), risk=other_risk['level'], student=j)
 
     comp = adv.compare(row, other)
-    st.markdown(C['summary'].format(a=i, b=j, area=area_label(comp.area[comp.contrast.abs().idxmax()])))
-    m = max(0.1, comp.contrast.abs().max() * 1.15)      # one scale for the areas and the drill-down
-    contrast_block([area_label(x) for x in comp.area], comp.contrast, i, j, m)
+    largest = comp.contrast.abs().max()
+    if largest > 0:
+        st.markdown(C['summary'].format(a=i, b=j, area=area_label(comp.area[comp.contrast.abs().idxmax()])))
+    else:
+        st.markdown(C['no_difference'])
+    area_chart = st.container()
 
     open_areas = [x for x in comp.area if x not in HIDDEN]
     area = st.pills(C['look_closer'], open_areas, format_func=area_label, key=f'cmp_area_{i}_{j}')
+    feats = adv.compare(row, other, area) if area else None
+    # Keep a shared axis even if a single-feature contrast exceeds every area contrast.
+    m = max(0.1, largest * 1.15, feats.contrast.abs().max() * 1.15 if area else 0)
+    with area_chart:
+        contrast_block([area_label(x) for x in comp.area], comp.contrast, i, j, m)
     if area:
-        feats = adv.compare(row, other, area)
         contrast_block([f'{label(f)} ({value(f, row[f])} vs {value(f, other[f])})' for f in feats.raw_feature],
                        feats.contrast, i, j, m)
 

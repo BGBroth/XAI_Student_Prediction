@@ -1,4 +1,5 @@
 """Turns numbers into the advisor's language, using the texts in texts.toml."""
+import math
 import tomllib
 from pathlib import Path
 
@@ -42,11 +43,15 @@ def risk_history(risk):
 
 # ---- CIU in words --------------------------------------------------------------
 
+def position(ci, cu):
+    """py-ciu returns a placeholder CU of zero when the score never varies."""
+    return 'flat' if ci == 0 else level(cu, _TH['utility'], ['lower', 'middle', 'upper'])
+
+
 def ciu_sentence(name, ci, cu):
-    """'**Money** strongly holds this student back.' from importance (CI) and utility (CU)."""
+    """Describe the tested range width and the score's position within it."""
     importance = level(ci, _TH['importance'], ['small', 'moderate', 'large'])
-    utility = level(cu, _TH['utility'], ['unfavourable', 'average', 'favourable'])
-    return TEXT['ciu']['sentence'][utility].format(name=name, how=TEXT['ciu']['how'][importance])
+    return TEXT['ciu']['sentence'][position(ci, cu)].format(name=name, width=TEXT['ciu']['width'][importance])
 
 
 def area_sentence(r):
@@ -60,19 +65,21 @@ def feature_sentence(r, student_row):
     return ciu_sentence(f'{label(f)}: {value(f, student_row[f])}', r.CI, r.CU)
 
 
-def best_case(cu, best_risk_level, current_risk_level):
-    """What the student's risk would be if this area / feature were at its best value."""
+def best_case(ci, cu, best_risk_level, current_risk_level):
+    """Risk band at the highest sampled non-dropout score."""
     t = TEXT['ciu']['best_case']
-    if cu >= 0.99:
+    if ci == 0:
+        return ''
+    if cu >= 1:
         return t['already']
     return t['same' if best_risk_level == current_risk_level else 'text'].format(level=risk_label(best_risk_level))
 
 
 def compare_sentence(name, contrast, a, b):
-    """Contrastive CIU of student a vs b in one area or feature (name already readable), e.g.
-    'In Money, #29 is clearly worse off than #22.'"""
-    size = level(contrast, _TH['contrast'], ['same', 'moderate', 'large'])
-    if size == 'same':
-        return TEXT['compare']['sentence']['same'].format(name=name)
-    direction = 'better' if contrast > 0 else 'worse'
+    """Compare within-range positions, weighted by the focal student's CI."""
+    if math.isnan(contrast) or contrast == 0:
+        key = 'flat' if math.isnan(contrast) else 'same'
+        return TEXT['compare']['sentence'][key].format(name=name)
+    size = level(contrast, _TH['contrast'], ['small', 'moderate', 'large'])
+    direction = 'higher' if contrast > 0 else 'lower'
     return TEXT['compare']['sentence'][direction].format(name=name, a=a, b=b, how=TEXT['compare']['how'][size])

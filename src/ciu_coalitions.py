@@ -159,7 +159,7 @@ class CoalitionEstimator(PerturbationMinMaxEstimator):
 
     mode='grid'     : all code combinations if there are <= max_samples, otherwise random
                       combinations + all combinations seen in the training data
-    mode='observed' : only combinations seen in the training data (realistic students)
+    mode='observed' : training tuples within the coalition, plus the original instance
     Single features always use py-ciu's default (all codes / random numbers).
     """
 
@@ -254,8 +254,11 @@ def drill_down(ciu, row, vocabulary, concept, parts=None, concept_res=None, seed
         res['concept'] = res.label + ' = ' + res.value
     else:
         res = explain_coalitions(ciu, row, vocabulary, parts, seed=seed)
+    # Single-feature probes can leave the observed coalition's range. Preserve
+    # their absolute CI but omit the ratio if nesting fails or the parent is flat.
     span = top.ymax - top.ymin
-    res['CI_rel'] = (res.ymax - res.ymin) / span if span > 0 else 0.0
+    nested = (res.ymin >= top.ymin) & (res.ymax <= top.ymax)
+    res['CI_rel'] = (res.ymax - res.ymin).where(nested) / span if span > 0 else np.nan
     res.attrs.update(parent=concept, parent_CI=top.CI, parent_CU=top.CU)
     return res
 
@@ -383,7 +386,11 @@ def _bars(ax, res, ci_col='CI', title=None, xmax=None, name_col='concept', note=
     ax.set_xlim(0, xmax)
     if note:
         for yi, (_, rr) in zip(y, r.iterrows()):
-            ax.text(rr[ci_col] + xmax * 0.01, yi, f'CU {rr.CU:.2f} | {rr.ymin:.0%}-{rr.ymax:.0%}',
+            width = rr[ci_col]
+            utility = f'CU {rr.CU:.2f}' if rr.CI > 0 else 'No score change'
+            if pd.isna(width):
+                width, utility = 0, 'Relative CI unavailable'
+            ax.text(width + xmax * 0.01, yi, f'{utility} | {rr.ymin:.0%}-{rr.ymax:.0%}',
                     va='center', fontsize=7.5, color='#444444')
     if title:
         ax.set_title(title, fontsize=10, loc='left')
