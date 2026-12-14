@@ -7,7 +7,7 @@ import ui
 from core import ACTIONABLE, COALITIONS, FIRST_CHOICE, HIDDEN, MONEY_FEATURES
 from wording import (TEXT, area_explanation, area_label, area_sentence, area_story, best_case, check_question,
                      compare_records, compare_sentence, discussion, feature_sentence, grid_summary, highlights,
-                     label, risk_label, scenario_result, signed_points, value)
+                     label, response_explanation, risk_label, scenario_result, signed_points, value)
 
 T = TEXT['student']
 PROFILE_AREAS = ['Money', 'Course choice', 'Prior education', 'Age & entry route', 'Study programme']  # what the advisor knows
@@ -163,11 +163,49 @@ def show_why(adv, row, i):
 
 # ---- What can help? ---------------------------------------------------------------
 
+def show_response(adv, row, alternative, edited, before, after, areas):
+    """Explain the recorded-to-scenario difference without changing the discussion topic."""
+    t = T['response']
+    delta = after - before
+    if abs(delta) < 0.01:
+        order = areas.loc['Course choice']
+        if (edited == order.members and 0 < order.CI < 0.01
+                and adv.risk(order.ymin)['level'] == adv.risk(order.ymax)['level']):
+            st.write(t['narrow'])
+        return
+
+    result = adv.scenario_breakdown(row, alternative, edited, before, after)
+    if result is None:
+        return
+    terms, singles = result
+    money = areas.loc['Money']
+    explanation = response_explanation(terms, singles, edited, alternative, delta, money)
+    if not explanation:
+        return
+    st.write(explanation)
+    with st.expander(t['inspect']):
+        st.markdown(t['intro'].format(delta=signed_points(delta)))
+        lines = terms.loc[edited].rename(index=label)
+        lines.loc[t['unchanged']] = terms.drop(edited).sum()
+        for name, recorded, scenario, shift in lines.itertuples():
+            st.markdown(t['line'].format(name=name, before=signed_points(recorded),
+                                         after=signed_points(scenario), shift=signed_points(shift)))
+        st.caption(t['note'])
+        if all(f in money.members for f in edited):
+            st.write(t['money'].format(shift=signed_points(terms.loc[money.members, 'shift'].sum())))
+            st.caption(t['range'].format(low=100 * money.ymin, high=100 * money.ymax))
+        if singles:
+            tests = ', '.join(f'{label(f)} {signed_points(v)}' for f, v in singles.items())
+            st.write(t['singles'].format(tests=tests, total=signed_points(sum(singles.values())),
+                                         delta=signed_points(delta)))
+
+
 def show_help(adv, row, i):
     """Compare hypothetical inputs and pass the scenario on to the next tab."""
     t = T['help']
     _, terms = adv.recorded_shap(i)
-    facts, question, checks = discussion(row, terms, adv.coalition_ciu(row).set_index('area'))
+    areas = adv.coalition_ciu(row).set_index('area')
+    facts, question, checks = discussion(row, terms, areas)
     st.markdown(t['record'].format(facts=facts))
     st.markdown(question)
     st.write(t['intro'])
@@ -189,6 +227,7 @@ def show_help(adv, row, i):
             notes.append(t['joint'])
         st.markdown(scenario_result(recorded, scenario))
         st.caption(t['scores'].format(before=100 * recorded['score'], after=100 * scenario['score']))
+        show_response(adv, row, new_row, edited, recorded['score'], scenario['score'], areas)
     else:
         hint = t['test_entry'].format(fields=' · '.join(map(label, checks))) if checks else ''
         st.caption(f"{t['nothing_changed']} {hint}")

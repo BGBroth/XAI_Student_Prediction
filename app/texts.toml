@@ -157,6 +157,28 @@ scores = "Non-dropout score out of 100 · Recorded {before:.2f} → Hypothetical
 explore = "Explore the scenario one field at a time"
 bars = "The grey bar spans the scores tested for each field. The fill ends at the scenario score."
 
+[student.response]
+edits = "the edited entries together"
+narrow = "Every application order code tested for this record stays in the same risk band."
+offset = "The model gives {entry} a more favourable role here. But it also weighs the unchanged details differently. Together those shifts outweigh the advantage."
+reverse = "The model gives {entry} a less favourable role here. It also weighs the unchanged details differently, and their combined shift more than offsets that disadvantage."
+all = "All three financial entries now point towards lower risk. This matches the highest score among the financial combinations tested for this record."
+turn_up = "Taken together, the financial entries now point towards lower risk. They previously pointed towards higher risk."
+turn_down = "The financial entries pointed towards lower risk in the original assessment. Taken together, they now point towards higher risk."
+still_low = "The model still links {facts} with lower risk. The financial entries remain favourable overall."
+still_high = "The model still links {facts} with higher risk. The financial entries remain unfavourable overall."
+opposed = "Tested separately, the change to “{up}” raises the score and the change to “{down}” lowers it."
+higher = "The combined score is higher than adding up the separate changes would suggest."
+lower = "The combined score is lower than adding up the separate changes would suggest."
+inspect = "How the score difference breaks down"
+intro = "Both profiles use the same enrolment model and reference score. Higher scores favour non-dropout. The score difference is **{delta} points**. SHAP contributions appear as recorded → hypothetical (difference)."
+line = "**{name}** · {before} → {after} points ({shift})"
+unchanged = "All unchanged entries together"
+note = "Unchanged entries keep their recorded values. Their contributions can shift because the model considers them in combination. Totals use unrounded values."
+money = "Across all three financial entries, the contributions shift by {shift} points in total. This is already included above."
+range = "With everything outside Money fixed, the financial combinations tested by CIU scored {low:.2f} to {high:.2f}. The range does not establish which alternatives are feasible."
+singles = "Testing each change separately from the recorded profile gives {tests}. Their sum is {total} points. Testing them together gives {delta} points."
+
 [student.compare]
 question = "**What do these two records have in common, and where do they differ?**"
 course = "Both records list {course}."

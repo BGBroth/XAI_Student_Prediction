@@ -212,6 +212,38 @@ def scenario_result(before, after):
     return t['direction'].format(direction=direction, bands=summary)
 
 
+def response_explanation(terms, singles, edited, alternative, delta, money):
+    """Explain a reversal, counterweight or joint response only when supported."""
+    t = TEXT['student']['response']
+    parts = []
+    changed = terms.loc[edited, 'shift'].sum()
+    # An attribution can move against the prediction. The unedited inputs did not change.
+    if changed * delta < 0 and abs(changed) >= 0.01:
+        entry = _fact(alternative, edited[0]) if len(edited) == 1 else t['edits']
+        parts.append(t['offset' if changed > 0 else 'reverse'].format(entry=entry))
+    elif all(f in money.members for f in edited):
+        financial = terms.loc[money.members]
+        old, new = financial.recorded.sum(), financial.scenario.sum()
+        gap = remaining_upward(money.CI, money.CU)
+        if ((financial.scenario > 0).all() and not (financial.recorded > 0).all()
+                and gap is not None and math.isclose(delta, gap, abs_tol=1e-7)):
+            parts.append(t['all'])
+        elif old * new < 0:
+            parts.append(t['turn_up' if new > 0 else 'turn_down'])
+        elif len(edited) == 1 and financial.scenario[edited[0]] * new < 0:
+            fixed = financial.scenario.drop(edited)
+            facts = _join([_fact(alternative, f) for f in fixed.index if fixed[f] * new > 0])
+            parts.append(t['still_low' if new > 0 else 'still_high'].format(facts=facts))
+
+    # Reuse the one-point display convention for the direct joint vs separate tests.
+    if singles and abs(delta - sum(singles.values())) >= 0.01:
+        parts.append(t['higher' if delta > sum(singles.values()) else 'lower'])
+    elif len(singles) == 2 and min(singles.values()) <= -0.01 and max(singles.values()) >= 0.01:
+        up, down = sorted(singles, key=singles.get, reverse=True)
+        parts.append(t['opposed'].format(up=label(up), down=label(down)))
+    return ' '.join(parts)
+
+
 def grid_summary(bands):
     t = TEXT['student']['next']
     names = [risk_label(b) for b in bands]

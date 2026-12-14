@@ -40,6 +40,7 @@ class Advisor:
         self.courses = course_profiles(self.raw_train_s2)
         self._cache = {}
         self._shap_cache = {}
+        self._single_scores = {}
 
     # ---- students and risk -------------------------------------------------
 
@@ -55,12 +56,17 @@ class Advisor:
 
     def recorded_shap(self, i):
         """Class 0 reference and signed contributions for a recorded test position."""
-        if i not in self._shap_cache:
-            X = self._encode_1b(self.student(i))
+        return self._profile_shap(self.student(i))
+
+    def _profile_shap(self, row):
+        # The recorded row and all its scenarios share the same test index.
+        key = (row.name, tuple(row.items()))
+        if key not in self._shap_cache:
+            X = self._encode_1b(row)
             explanation = A.shap_values(self.model_1b, X, outcome='stay')
             terms = A.per_original_feature(explanation, self.encoder_1b.feature_names_in_).iloc[0]
-            self._shap_cache[i] = float(explanation.base_values[0]), terms
-        reference, terms = self._shap_cache[i]
+            self._shap_cache[key] = float(explanation.base_values[0]), terms
+        reference, terms = self._shap_cache[key]
         return reference, terms.copy()
 
     def risk(self, score, stage='1b'):
@@ -137,6 +143,24 @@ class Advisor:
         for f, v in changes.items():
             new[f] = v
         return new
+
+    def scenario_breakdown(self, row, alternative, edited, before, after):
+        """Matched Stage 1B attributions and direct single-switch tests from the original."""
+        base, original = self._profile_shap(row)
+        other_base, changed = self._profile_shap(alternative)
+        shifts = changed - original
+        # Keep the direct prediction available even if an explanation cannot be reconciled.
+        if not np.allclose([base, base + original.sum(), shifts.sum()],
+                           [other_base, before, after - before], rtol=0, atol=1e-7):
+            return None
+        singles = {}
+        if len(edited) > 1:
+            for f in edited:
+                key = (row.name, f, alternative[f])
+                if key not in self._single_scores:
+                    self._single_scores[key] = self.score(self.with_changes(row, {f: alternative[f]}))
+                singles[f] = self._single_scores[key] - before
+        return pd.DataFrame({'recorded': original, 'scenario': changed, 'shift': shifts}), singles
 
     # ---- 1st semester goal map (Stage 2 model) ---------------------------------
 
