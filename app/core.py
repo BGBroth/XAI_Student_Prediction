@@ -1,6 +1,7 @@
 """Everything the app computes: risk, CIU explanations, what-if and the 1st-semester goal map.
 No plotting and no UI text here.
 """
+from itertools import combinations
 import sys
 from pathlib import Path
 
@@ -22,6 +23,13 @@ ACTIONABLE = K.ADVISOR_APP_ACTIONABLE      # ['Money', 'Course choice']
 HIDDEN = K.ADVISOR_APP_HIDDEN              # areas whose features are not shown one by one (none for now)
 MONEY_FEATURES = ['Tuition fees up to date', 'Debtor', 'Scholarship holder']
 FIRST_CHOICE = 1                           # 'Application order' of a first-choice course (1..6 in the data)
+INTERVENTION_TARGETS = {                   # helpful target value for each actionable lever
+    'Tuition fees up to date': 1,
+    'Debtor': 0,
+    'Scholarship holder': 1,
+    'Application order': FIRST_CHOICE,
+}
+RISK_RANK = {'high': 0, 'medium': 1, 'low': 2}
 
 SEM1 = {k: f'Curricular units 1st sem ({k})'
         for k in ['credited', 'enrolled', 'evaluations', 'approved', 'grade', 'without evaluations']}
@@ -124,6 +132,61 @@ class Advisor:
             new[f] = v
         return new
 
+    def best_interventions(self, row):
+        """Search all combinations of actionable support levers (counterfactual recourse).
+        Returns the minimal combination that improves the risk band (if any) and the best overall."""
+        cur_score = self.score(row)
+        cur_level = str(A.risk_level(cur_score))
+        cur_rank = RISK_RANK[cur_level]
+
+        # Only consider levers that are not already at their helpful target value
+        levers = [f for f, target in INTERVENTION_TARGETS.items() if float(row[f]) != float(target)]
+        if not levers:
+            return {
+                'current_score': cur_score, 'current_level': cur_level,
+                'available': [], 'improves_band': None, 'reaches_low': None, 'best_overall': None,
+            }
+
+        subsets = [list(combo) for r in range(1, len(levers) + 1) for combo in combinations(levers, r)]
+        rows = [self.with_changes(row, {f: INTERVENTION_TARGETS[f] for f in sub}) for sub in subsets]
+        X = apply_onehot(pd.DataFrame(rows), self.encoder_1b)[self.columns_1b]
+        scores = A.staying_score(self.model_1b, X)
+
+        candidates = []
+        for sub, sc in zip(subsets, scores):
+            lvl = str(A.risk_level(sc))
+            candidates.append({
+                'actions': sub,
+                'changes': {f: INTERVENTION_TARGETS[f] for f in sub},
+                'score': float(sc),
+                'delta': float(sc - cur_score),
+                'level': lvl,
+                'rank': RISK_RANK[lvl],
+            })
+
+        # Best combination that reaches a strictly better risk band (highest band, then fewest actions, then highest score)
+        better_band = [c for c in candidates if c['rank'] > cur_rank]
+        improves_band = (min(better_band, key=lambda c: (-c['rank'], len(c['actions']), -c['score']))
+                         if better_band else None)
+
+        # Minimal combination that reaches Low risk
+        low_cands = [c for c in candidates if c['level'] == 'low']
+        reaches_low = (min(low_cands, key=lambda c: (len(c['actions']), -c['score']))
+                       if low_cands else None)
+
+        # Best overall score improvement (prefer fewer actions on near-ties within 0.01)
+        best_sc = max(c['score'] for c in candidates)
+        near_best = [c for c in candidates if c['score'] >= best_sc - 0.01]
+        best_overall = min(near_best, key=lambda c: (len(c['actions']), -c['score']))
+        if best_overall['delta'] < 0.015:
+            best_overall = None
+
+        return {
+            'current_score': cur_score, 'current_level': cur_level,
+            'available': levers, 'improves_band': improves_band,
+            'reaches_low': reaches_low, 'best_overall': best_overall,
+        }
+
     # ---- 1st semester goal map (Stage 2 model) ---------------------------------
 
     def score_s2(self, rows):
@@ -143,18 +206,55 @@ class Advisor:
         return {'available': True, 'enrolled': enrolled, 'approved': approved, 'grades': grades,
                 'scores': scores.reshape(len(grades), len(approved))}
 
+    def sem1_check(self, row, approved, grade, enrolled=None):
+        """Stage 2 risk dict for a single 1st-semester plan (subjects passed, average grade)."""
+        course = self.courses[int(row['Course'])]
+        enrolled = enrolled or course['enrolled']
+        plan = pd.DataFrame([sem1_row(row, course, enrolled, int(approved), float(grade))])[self.raw_train_s2.columns]
+        score = float(self.score_s2(plan)[0])
+        return self.risk(score, stage='2')
+
+    @staticmethod
+    def sem1_targets(grid):
+        """Pareto-minimal (subjects_passed, min_grade) thresholds for reaching medium / low risk."""
+        if not grid.get('available'):
+            return {'available': False}
+        scores, approved, grades, enrolled = grid['scores'], grid['approved'], grid['grades'], grid['enrolled']
+        zone = np.digitize(scores, A.STAY_BANDS[1:-1])   # 0 high, 1 medium, 2 low
+        out = {'available': True, 'enrolled': int(enrolled)}
+        for target_name, target_zone in [('medium', 1), ('low', 2)]:
+            pairs = []
+            best_grade_so_far = float('inf')
+            for j, a in enumerate(approved):
+                hits = np.where(zone[:, j] >= target_zone)[0]
+                if len(hits):
+                    g = float(grades[hits[0]])
+                    # Keep only if passing more subjects actually lowers the required grade
+                    if g < best_grade_so_far:
+                        pairs.append((int(a), g))
+                        best_grade_so_far = g
+            out[target_name] = pairs
+        return out
+
     def similar_peers(self, row, k=8):
         """The k most similar earlier students of the same course who stayed, and how they did."""
         stayed = (self.y_train == 0) & (self.raw_train_s2[SEM1['enrolled']].to_numpy() > 0)
         same = stayed & (self.raw_train_1b['Course'].to_numpy() == row['Course'])
         similar_risk = same & (np.abs(self.scores_train_1b - self.score(row)) <= 0.25)
-        pool = similar_risk if similar_risk.sum() >= k else same if same.sum() >= 5 else stayed
+        if similar_risk.sum() >= k:
+            pool, same_course = similar_risk, True
+        elif same.sum() >= 5:
+            pool, same_course = same, True
+        else:
+            pool, same_course = stayed, False
 
         X = self.raw_train_1b.loc[pool, PEER_FEATURES].astype(float)
         mean, std = X.mean(), X.std().replace(0, 1)
         dist = (((X - mean) / std - (row[PEER_FEATURES].astype(float) - mean) / std) ** 2).sum(axis=1)
         peers = self.raw_train_s2.loc[dist.nsmallest(k).index]
         return {'n': len(peers),
+                'same_course': same_course,
+                'pool_size': int(pool.sum()),
                 'approved': float(peers[SEM1['approved']].median()),
                 'grade': float(peers.loc[peers[SEM1['grade']] > 0, SEM1['grade']].median())}
 

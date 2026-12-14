@@ -33,6 +33,22 @@ scholarship = "Scholarship"
 [student]
 back = "← {risk} students"
 title = ":material/account_circle: Student #{id}"
+view_label = "Display mode"
+view_simple = "Advisor view (plain language)"
+view_detailed = "Detailed view (with charts)"
+chart_style_label = "Chart style"
+chart_influence = "Direction of impact (easier to read)"
+chart_ciu = "CIU importance & utility"
+ciu_legend = "How to read CIU bars: the grey box shows how much an area can matter; the coloured fill shows how favourable this student's current situation is (red = poor, green = strong)."
+show_chart = "Show visual breakdown"
+caveat = "Note: Explanations reflect statistical patterns from past university students, not guaranteed causes. Always combine with your own advising judgement."
+
+[student.brief]
+title = "Advisor Brief"
+why_label = "Why this risk"
+help_label = "Before semester 1"
+next_label = "1st-semester goal"
+notes_toggle = "Copyable meeting notes"
 
 [student.tabs]
 why = "Why this risk?"
@@ -46,11 +62,17 @@ see_feature = "How does the outlook change with"
 hidden = "Personal details are not shown one by one."
 
 [student.help]
-intro = "Switch what the university can help with and see what changes."
+intro = "Switch on the support options the university can provide and see how the outlook changes."
 now = "Now"
 after = "With these changes"
+tuition = "Tuition fees paid"
+debt_cleared = "University debt cleared"
+scholarship = "Has a scholarship"
 first_choice = "Got first-choice course"
-nothing_changed = "Switch something above to see the effect."
+nothing_changed = "Turn a switch above to test a support option."
+apply_recommended = "Apply recommended changes"
+reset_switches = "Reset to current"
+rec_title = "Recommended action"
 
 [student.compare]
 intro = "Compare this student with another one, e.g. a similar student who is doing well."
@@ -62,11 +84,17 @@ card = "Student #{id}"
 open = "Open student #{id} →"
 summary = "**#{a}** and **#{b}** differ most in **{area}**."
 look_closer = "Look closer at"
+show_chart = "Show comparison chart"
 
 [student.next]
-intro = "Which 1st-semester results bring this student to low risk? Each cell is one possible result."
-with_changes = "Includes the changes from **What can help?**"
-unavailable = "There is no 1st-semester data for this course, so no goal map can be shown."
+intro = "What 1st-semester results does this student need to lower their dropout risk?"
+with_changes = "Includes the support changes selected in **What can help?**"
+unavailable = "There is no 1st-semester data for this course, so no target can be calculated."
+sim_title = "Test a 1st-semester study plan"
+sim_subjects = "Subjects passed (out of {enrolled})"
+sim_grade = "Average grade (0–20)"
+sim_result = "Expected risk after 1st semester"
+show_grid = "Show full grade table ({rows}×{cols} combinations)"
 
 # ---- Risk groups ------------------------------------------------------------
 
@@ -145,6 +173,7 @@ context = "Background (cannot be changed)"
 # Utility (CU): how good the student's current situation is in it (0 = worst, 1 = best).
 
 [ciu.thresholds]
+negligible = 0.05           # below 0.05 too small to act on (avoids noisy / misleading labels)
 importance = [0.15, 0.35]   # below 0.15 small, below 0.35 moderate, above large
 utility = [0.35, 0.65]      # below 0.35 unfavourable, below 0.65 average, above favourable
 contrast = [0.05, 0.15]     # below 0.05 about the same, below 0.15 a bit, above clearly
@@ -158,6 +187,7 @@ large = "strongly"
 unfavourable = "**{name}** {how} holds this student back."
 average = "**{name}** is about average for this student."
 favourable = "**{name}** {how} helps this student."
+negligible = "**{name}** has almost no effect for this student."
 
 [ciu.best_case]
 text = "If this were at its best, the student would be at **{level}**."
@@ -174,15 +204,30 @@ subjects_axis = "Subjects passed in the 1st semester"
 grade_axis = "Average grade (0–20)"
 peers = "Similar students who stayed"
 plan_hover = "Pass {approved} of {enrolled} subjects, average {grade:.1f} → {level}"
+current_suffix = " (current)"
+influence_left = "← Increases dropout risk"
+influence_right = "Decreases dropout risk →"
+meter_now = "Now"
+meter_after = "After changes"
+meter_plan = "With this plan"
 
 [charts.utility]            # short label at the end of each bar, by utility
 unfavourable = "holds back"
 average = "average"
 favourable = "helps"
+negligible = "almost no effect"
 
 [charts.compare]
 worse = "worse than #{b}"
 better = "better than #{b}"
+
+# ---- Action labels (for automatic recommendations) --------------------------
+
+[actions]
+"Tuition fees up to date" = "paying tuition fees"
+"Debtor" = "clearing university debt"
+"Scholarship holder" = "arranging a scholarship"
+"Application order" = "switching to their first-choice course"
 
 # ---- Comparing two students (contrastive CIU) -------------------------------
 
