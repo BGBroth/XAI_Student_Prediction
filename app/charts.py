@@ -8,7 +8,7 @@ import plotly.graph_objects as go
 from plotly.colors import sample_colorscale
 
 from src.advisor import STAY_BANDS
-from wording import TEXT, level, risk_label
+from wording import TEXT, is_negligible, level, risk_label
 
 T = TEXT['charts']
 UTILITY = ['unfavourable', 'average', 'favourable']
@@ -59,6 +59,9 @@ def risk_bar(level, count, largest):
 
 # ---- CIU ----------------------------------------------------------------------
 
+NEUTRAL_BAR = '#cbd5e1'
+
+
 def importance_utility(names, ci, cu, sentences, values=None):
     """CIU bars: neutral grey bar = how much it can change the outlook (importance), coloured part =
     how much of that the student already has (importance x utility). Only the coloured part has a
@@ -67,15 +70,18 @@ def importance_utility(names, ci, cu, sentences, values=None):
     ci, cu = np.asarray(ci, dtype=float), np.asarray(cu, dtype=float)
     order = np.argsort(ci)                       # largest on top
     names, ci, cu, sentences = np.asarray(names)[order], ci[order], cu[order], np.asarray(sentences)[order]
-    words = [T['utility'][_utility(u)] for u in cu]
+    words = [T['utility']['negligible'] if is_negligible(i) else T['utility'][_utility(u)]
+             for i, u in zip(ci, cu)]
     labels = words if values is None else [f'<b>{v}</b> · {w}' for v, w in zip(np.asarray(values)[order], words)]
     hover = [s.replace('**', '') for s in sentences]
+    colors = [NEUTRAL_BAR if is_negligible(i) else c
+              for i, c in zip(ci, sample_colorscale(UTILITY_SCALE, np.clip(cu, 0, 1)))]
     fig = go.Figure([
         go.Bar(y=names, x=ci, orientation='h', marker_color=TRACK, marker_line=dict(color=TRACK_LINE, width=1),
                width=0.7, hovertext=hover, hoverinfo='text', text=labels, textposition='outside',
                textfont=dict(color=TEXT_INK), cliponaxis=False),
         # at least a thin sliver, so 'worst value' (utility 0) still shows its colour
-        go.Bar(y=names, x=np.maximum(ci * cu, 0.006), orientation='h', marker_color=sample_colorscale(UTILITY_SCALE, cu), width=0.4,
+        go.Bar(y=names, x=np.maximum(ci * cu, 0.006), orientation='h', marker_color=colors, width=0.4,
                hovertext=hover, hoverinfo='text'),
     ])
     # Same scale in every CIU chart (importance is 0..1), so bars can be compared across charts
@@ -84,12 +90,86 @@ def importance_utility(names, ci, cu, sentences, values=None):
     return _layout(fig, 70 + 46 * len(names), barmode='overlay', margin=dict(l=240, r=220, t=10, b=10))
 
 
+def influence_chart(names, ci, cu, cinfl, sentences, values=None, scale=None):
+    """Intuitive diverging bar chart: left (red) = increases dropout risk, right (green) = decreases it.
+    Longer red bar = bigger problem; negligible effects are muted grey."""
+    ci = np.asarray(ci, dtype=float)
+    cu = np.asarray(cu, dtype=float)
+    cinfl = np.asarray(cinfl, dtype=float)
+    eff = np.where([is_negligible(i) for i in ci], 0.0, cinfl)
+    order = np.argsort(np.abs(eff))              # biggest impact on top
+    names, ci, cu, eff = np.asarray(names)[order], ci[order], cu[order], eff[order]
+    sentences = np.asarray(sentences)[order]
+    vals = None if values is None else np.asarray(values)[order]
+
+    colors = [NEUTRAL_BAR if is_negligible(i) else (RED if e < -0.005 else GREEN if e > 0.005 else AMBER)
+              for i, e in zip(ci, eff)]
+    words = [T['utility']['negligible'] if is_negligible(i) else T['utility'][_utility(u)]
+             for i, u in zip(ci, cu)]
+    labels = words if vals is None else [f'<b>{v}</b> · {w}' for v, w in zip(vals, words)]
+    hover = [s.replace('**', '') for s in sentences]
+
+    m = scale or max(0.22, float(np.max(np.abs(eff))) * 1.35)
+    fig = go.Figure(go.Bar(
+        y=names, x=eff, orientation='h', width=0.55,
+        marker_color=colors, marker_cornerradius=4,
+        text=labels, textposition='outside', cliponaxis=False,
+        textfont=dict(color=TEXT_INK, size=12),
+        hovertext=hover, hoverinfo='text',
+    ))
+    fig.add_vline(x=0, line_color='#94a3b8', line_width=1.5)
+    fig.add_annotation(x=-m, y=1.08, yref='paper', text=T['influence_left'], showarrow=False,
+                       xanchor='left', font=dict(color=RED, size=12))
+    fig.add_annotation(x=m, y=1.08, yref='paper', text=T['influence_right'], showarrow=False,
+                       xanchor='right', font=dict(color=GREEN, size=12))
+    fig.update_xaxes(range=[-m * 1.25, m * 1.25], showticklabels=False, zeroline=False)
+    fig.update_yaxes(tickfont=dict(size=14), automargin=True)
+    return _layout(fig, 86 + 44 * len(names), margin=dict(l=10, r=10, t=34, b=10))
+
+
+def risk_meter(before_score, after_score=None, after_label=None):
+    """Horizontal risk strip (High | Medium | Low) showing current position and optional shift."""
+    fig = go.Figure()
+    _zones(fig, axis='x')
+    y0 = 0.5
+
+    if after_score is not None and abs(after_score - before_score) >= 0.005:
+        fig.add_trace(go.Scatter(
+            x=[before_score, after_score], y=[y0, y0], mode='lines',
+            line=dict(color=BLUE, width=4), hoverinfo='skip', showlegend=False,
+        ))
+
+    fig.add_trace(go.Scatter(
+        x=[before_score], y=[y0], mode='markers+text',
+        marker=dict(size=16, color='white', line=dict(color=TEXT_INK, width=3)),
+        text=[T['meter_now']], textposition='top center', textfont=dict(size=12, color=TEXT_INK),
+        hoverinfo='skip', showlegend=False,
+    ))
+
+    if after_score is not None and abs(after_score - before_score) >= 0.005:
+        lbl = after_label or T['meter_after']
+        # Avoid label collision when markers are close
+        pos = 'bottom center' if abs(after_score - before_score) < 0.16 else 'top center'
+        fig.add_trace(go.Scatter(
+            x=[after_score], y=[y0], mode='markers+text',
+            marker=dict(size=16, symbol='diamond', color=BLUE, line=dict(color='white', width=2)),
+            text=[lbl], textposition=pos, textfont=dict(size=12, color=BLUE),
+            hoverinfo='skip', showlegend=False,
+        ))
+
+    fig.update_xaxes(**ZONE_TICKS, showgrid=False, zeroline=False)
+    fig.update_yaxes(visible=False, range=[0, 1])
+    return _layout(fig, 96, margin=dict(l=10, r=10, t=14, b=24))
+
+
 def traverse(tr, feature_label, categorical):
     """Outlook for every value of one feature (core.Advisor.traverse), the student's value highlighted."""
     me = tr[tr.is_student]
     if categorical:                              # one horizontal bar per value
         tr = tr.sort_values('score')
-        fig = go.Figure(go.Bar(y=tr.label, x=tr.score, orientation='h', width=0.6,
+        y_labels = [f'{lbl}{T["current_suffix"]}' if cur else lbl
+                    for lbl, cur in zip(tr.label, tr.is_student)]
+        fig = go.Figure(go.Bar(y=y_labels, x=tr.score, orientation='h', width=0.6,
                                marker_color=[BLUE if s else BLUE_LIGHT for s in tr.is_student],
                                hovertemplate='%{y}<extra></extra>'))
         _zones(fig, axis='x')
