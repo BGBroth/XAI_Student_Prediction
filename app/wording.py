@@ -150,6 +150,56 @@ def compare_records(a, b):
     return ' '.join([course, grades, *details])
 
 
+def remaining_upward(ci, cu):
+    """Gap to the highest evaluated class 0 score, independent of feasibility."""
+    if ci is None:
+        return None
+    if ci == 0:
+        return 0.0  # CU is undefined for a flat range.
+    if cu is None or not (0 < ci <= 1 and 0 <= cu <= 1):
+        return None
+    return ci * (1 - cu)
+
+
+def discussion(row, terms, areas):
+    """Ground one conversation in the recorded profile, never the simulated values."""
+    t = TEXT['student']['discussion']
+    money = areas.loc['Money']
+    gap = remaining_upward(money.CI, money.CU)
+    fees, debt, award = 'Tuition fees up to date', 'Debtor', 'Scholarship holder'
+    checks = []
+    if row[debt]:
+        checks.append(debt)
+    if not row[fees]:
+        checks.append(fees)
+    if checks:
+        topic = 'both' if len(checks) == 2 else ('debt' if row[debt] else 'fees')
+        facts = [t[topic]]
+        if money.CI == 0:
+            facts.append(t['flat'])
+        elif gap is not None and money.CU == 0:
+            facts.append(t['lowest'])
+        elif topic == 'debt' and terms[debt] < 0 < terms[fees]:
+            counter = 'with_award' if row[award] and terms[award] > 0 else 'current'
+            facts.append(t[counter])
+        elif topic == 'fees' and terms[fees] < 0 < terms[debt]:
+            facts.append(t['no_debt'])
+        return ' '.join(facts), t['ask_' + topic], checks
+
+    # Historical results can prompt a question about preparation, never a grade change.
+    prior = areas.loc['Prior education']
+    grades = ['Previous qualification (grade)', 'Admission grade']
+    if (remaining_upward(prior.CI, prior.CU) is not None
+            and position(prior.CI, prior.CU) == 'lower' and (terms[grades] < 0).all()):
+        facts = t['preparation'].format(previous=row[grades[0]], admission=row[grades[1]])
+        return facts, t['ask_preparation'], checks
+
+    facts = t['clear_award' if row[award] else 'clear']
+    if gap == 0 and money.CI > 0:
+        facts += ' ' + t['highest']
+    return facts, t['open'], checks
+
+
 def scenario_result(before, after):
     t = TEXT['student']['help']
     if before['score'] == after['score']:

@@ -6,8 +6,8 @@ import charts
 import ui
 from core import ACTIONABLE, COALITIONS, FIRST_CHOICE, HIDDEN, MONEY_FEATURES
 from wording import (TEXT, area_explanation, area_label, area_sentence, area_story, best_case, check_question,
-                     compare_records, compare_sentence, feature_sentence, grid_summary, highlights, label, risk_label,
-                     scenario_result, signed_points, value)
+                     compare_records, compare_sentence, discussion, feature_sentence, grid_summary, highlights,
+                     label, risk_label, scenario_result, signed_points, value)
 
 T = TEXT['student']
 PROFILE_AREAS = ['Money', 'Course choice', 'Prior education', 'Age & entry route', 'Study programme']  # what the advisor knows
@@ -165,7 +165,12 @@ def show_why(adv, row, i):
 
 def show_help(adv, row, i):
     """Compare hypothetical inputs and pass the scenario on to the next tab."""
-    st.write(T['help']['intro'])
+    t = T['help']
+    _, terms = adv.recorded_shap(i)
+    facts, question, checks = discussion(row, terms, adv.coalition_ciu(row).set_index('area'))
+    st.markdown(t['record'].format(facts=facts))
+    st.markdown(question)
+    st.write(t['intro'])
     cols = st.columns(len(MONEY_FEATURES) + 1)
     changes = {f: int(col.toggle(label(f), value=bool(row[f]), key=f'{f}_{i}')) for col, f in zip(cols, MONEY_FEATURES)}
     # Off restores the recorded code, or uses 2 if the recorded code was 1.
@@ -174,17 +179,26 @@ def show_help(adv, row, i):
     first = cols[-1].toggle(T['help']['first_choice'].format(off=off), value=own == FIRST_CHOICE, key=f'first_{i}')
     changes['Application order'] = FIRST_CHOICE if first else off
     new_row = adv.with_changes(row, changes)
-    changed = ' · '.join(f'{label(f)} ({value(f, row[f])} → {value(f, new_row[f])})'
-                         for f in changes if row[f] != new_row[f])
-    t = T['help']
+    edited = [f for f in changes if row[f] != new_row[f]]
+    changed = ' · '.join(f'{label(f)} ({value(f, row[f])} → {value(f, new_row[f])})' for f in edited)
     recorded, scenario = adv.risk(adv.score(row)), adv.risk(adv.score(new_row))
+    notes = []
     if changed:
         st.markdown(t['changes'].format(changes=changed))
+        if len(edited) > 1:
+            notes.append(t['joint'])
         st.markdown(scenario_result(recorded, scenario))
         st.caption(t['scores'].format(before=100 * recorded['score'], after=100 * scenario['score']))
     else:
-        st.caption(t['nothing_changed'])
-    st.caption(t['limit'])
+        hint = t['test_entry'].format(fields=' · '.join(map(label, checks))) if checks else ''
+        st.caption(f"{t['nothing_changed']} {hint}")
+    if 'Application order' in edited:
+        notes.append(t['history'])
+    if 'Scholarship holder' in edited:
+        notes.append(t['eligibility'])
+    if 'Debtor' in edited or 'Tuition fees up to date' in edited:
+        notes.append(t['verify'])
+    st.caption(' '.join([*notes, t['limit']]))
     before, after = st.columns(2)
     with before:
         ui.risk_card(recorded, t['now'], key='now')
