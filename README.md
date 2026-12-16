@@ -63,7 +63,7 @@ situation is (utility). Advisors can open an area to see its features and follow
 | Why this risk? | CIU per area, first what the advisor can work on, then the background; drill-down and traversal |
 | What can help? | switches for tuition, debt, scholarship and first-choice course, with the new risk |
 | Next semester | goal map from the Stage 2 model, with similar students who stayed |
-| Compare | contrastive CIU against a similar student from another risk group |
+| How sure is the model? | how often the risk level came true (out of 100 test students), for the whole risk level and for students with the same main driver; then contrastive CIU against the most similar test student whose real outcome went the other way, shown anonymously |
 
 ## Project structure
 

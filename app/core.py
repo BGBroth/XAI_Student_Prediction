@@ -33,7 +33,7 @@ RISK_RANK = {'high': 0, 'medium': 1, 'low': 2}
 
 SEM1 = {k: f'Curricular units 1st sem ({k})'
         for k in ['credited', 'enrolled', 'evaluations', 'approved', 'grade', 'without evaluations']}
-SIMILAR_FEATURES = ['Age at enrollment', 'Admission grade', 'Previous qualification (grade)']
+MIN_GROUP = 15                             # fewer test students than this: too few to judge a group's reliability
 PEER_FEATURES = ['Age at enrollment', 'Admission grade', 'Previous qualification (grade)',
                  'Tuition fees up to date', 'Debtor', 'Scholarship holder', 'Daytime/evening attendance']
 
@@ -46,6 +46,9 @@ class Advisor:
         self.bands_1b = band_stats(self.cohort.score, self.cohort.dropped_out)
         self.bands_s2 = band_stats(self.scores_test_s2, self.cohort.dropped_out)
         self.courses = course_profiles(self.raw_train_s2)
+        # CIU per test student and area (student x area), for finding similar students quickly
+        self.cohort_ci = self.cohort_ciu.pivot(index='student', columns='concept', values='CI')
+        self.cohort_cu = self.cohort_ciu.pivot(index='student', columns='concept', values='CU')
         self._cache = {}
 
     # ---- students and risk -------------------------------------------------
@@ -112,15 +115,30 @@ class Advisor:
             name = 'raw_feature'
         return pd.DataFrame({name: a[name], 'contrast': contrastive_ciu(a, b), 'CU_a': a.CU, 'CU_b': b.CU})
 
-    def similar_students(self, row, level):
-        """New students of one risk level, most similar first. Similar = close in what cannot be
-        changed (age, grades, same course)"""
-        g = self.raw_test_1b.loc[self.group(level).index]
-        g = g.drop(row.name, errors='ignore')                           # not the student itself
-        std = self.raw_train_1b[SIMILAR_FEATURES].std()
-        dist = (((g[SIMILAR_FEATURES] - row[SIMILAR_FEATURES]) / std) ** 2).sum(axis=1)
-        dist += 2 * (g['Course'] != row['Course'])                      # same course counts a lot
-        return dist.sort_values().index
+    # ---- how sure is the model? -----------------------------------------------
+
+    def known_mistakes(self, i, level, n=5):
+        """The n test students most similar to student i whose real outcome went the other way:
+        same risk level, but dropped out (low risk) or stayed (medium and high risk).
+        Similar = flattest contrastive CIU chart: D(a, b) = sum over areas k of (CI_a,k * (CU_a,k - CU_b,k))^2.
+        Returns D per student, smallest first."""
+        c = self.cohort
+        pool = c.index[(c.risk == level) & (c.dropped_out == (level == 'low')) & (c.index != i)]
+        ci, cu = self.cohort_ci.loc[i], self.cohort_cu.loc[i]
+        d = ((cu - self.cohort_cu.loc[pool]) * ci).pow(2).sum(axis=1)
+        return d.nsmallest(n)
+
+    def group_reliability(self, i, level):
+        """How often test students of the same risk level and with the same main driver (main strength
+        for low risk, main problem otherwise) really dropped out. None if the group is too small."""
+        key = 'main_strength' if level == 'low' else 'main_problem'
+        driver = self.cohort.at[i, key]
+        if pd.isna(driver):
+            return None
+        g = self.cohort[(self.cohort.risk == level) & (self.cohort[key] == driver)]
+        if len(g) < MIN_GROUP:
+            return None
+        return {'driver': driver, 'n': len(g), 'dropout_rate': float(g.dropped_out.mean())}
 
     # ---- what-if -------------------------------------------------------------
 

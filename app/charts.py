@@ -189,20 +189,42 @@ def traverse(tr, feature_label, categorical):
     return _layout(fig, height)
 
 
-def contrast(names, values, b, m):
-    """Contrastive CIU of student a vs b: right = a is better off, left = a is worse off.
-    m = half the x range; the area chart and its drill-down use the same m, so bars compare."""
+def contrast(names, values, m):
+    """Contrastive CIU of this student vs the other student: right = this student is better off,
+    left = worse off. m = half the x range; the area chart and its drill-down use the same m, so bars compare."""
     order = np.argsort(np.abs(values))
     names, values = np.asarray(names)[order], np.asarray(values)[order]
     fig = go.Figure(go.Bar(y=names, x=values, orientation='h', width=0.5,
                            marker_color=[GREEN if v > 0 else RED for v in values], hoverinfo='skip'))
     fig.add_vline(x=0, line_color='#94a3b8', line_width=1)
     for x, key, anchor in [(-m, 'worse', 'left'), (m, 'better', 'right')]:
-        fig.add_annotation(x=x, y=1.02, yref='paper', text=T['compare'][key].format(b=b), showarrow=False,
+        fig.add_annotation(x=x, y=1.02, yref='paper', text=T['compare'][key], showarrow=False,
                            xanchor=anchor, font=dict(color='#64748b'))
     fig.update_xaxes(range=[-m, m], showticklabels=False, zeroline=False)
     fig.update_yaxes(tickfont=dict(size=14))
     return _layout(fig, 90 + 46 * len(names), margin=dict(l=10, r=10, t=30, b=10))
+
+
+def icon_grid(dropped):
+    """100 students as a 10x10 grid of dots: the first `dropped` (red) dropped out, the rest (green)
+    stayed. Filled row by row from the top, so the split is easy to see. The dots are shapes in data
+    units, so they scale with the chart and never overlap."""
+    dropped = int(dropped)
+    fig = go.Figure()
+    for k in range(100):
+        x, y = k % 10, 9 - k // 10
+        fig.add_shape(type='circle', x0=x - 0.4, x1=x + 0.4, y0=y - 0.4, y1=y + 0.4, line_width=0,
+                      fillcolor=RED if k < dropped else GREEN)
+    for name, color in [(T['icons']['dropped'].format(n=dropped), RED),
+                        (T['icons']['stayed'].format(n=100 - dropped), GREEN)]:
+        fig.add_trace(go.Scatter(x=[None], y=[None], mode='markers', name=name, showlegend=True,
+                                 marker=dict(size=12, color=color)))
+    # square grid: keep the ranges and shrink the plot area instead (constrain='domain')
+    fig.update_xaxes(visible=False, range=[-0.5, 9.5], fixedrange=True, constrain='domain')
+    fig.update_yaxes(visible=False, range=[-0.5, 9.5], fixedrange=True, constrain='domain', scaleanchor='x')
+    return _layout(fig, 290, showlegend=True, margin=dict(l=0, r=0, t=0, b=0), hovermode=False,
+                   plot_bgcolor='rgba(0,0,0,0)', paper_bgcolor='rgba(0,0,0,0)',
+                   legend=dict(orientation='h', x=0.5, xanchor='center', y=-0.02, yanchor='top'))
 
 
 # ---- next semester (Stage 2) --------------------------------------------------------

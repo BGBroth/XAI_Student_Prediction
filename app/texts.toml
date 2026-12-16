@@ -54,7 +54,7 @@ notes_toggle = "Copyable meeting notes"
 why = "Why this risk?"
 help = "What can help?"
 next = "Next semester"
-compare = "Compare"
+compare = "How sure is the model?"
 
 [student.why]
 look_closer = "Look closer at"
@@ -73,18 +73,6 @@ nothing_changed = "Turn a switch above to test a support option."
 apply_recommended = "Apply recommended changes"
 reset_switches = "Reset to current"
 rec_title = "Recommended action"
-
-[student.compare]
-intro = "Compare this student with another one, e.g. a similar student who is doing well."
-group = "Compare with a student at"
-student = "Student"
-option = "#{id} · {course} · age {age:.0f} · admission grade {grade:.0f}"
-sorted = "Most similar students first (age, grades, same course)."
-card = "Student #{id}"
-open = "Open student #{id} →"
-summary = "**#{a}** and **#{b}** differ most in **{area}**."
-look_closer = "Look closer at"
-show_chart = "Show comparison chart"
 
 [student.next]
 intro = "What 1st-semester results does this student need to lower their dropout risk?"
@@ -218,8 +206,12 @@ favourable = "helps"
 negligible = "almost no effect"
 
 [charts.compare]
-worse = "worse than #{b}"
-better = "better than #{b}"
+worse = "← This student is worse off"
+better = "This student is better off →"
+
+[charts.icons]              # legend of the 10x10 grid of 100 students
+dropped = "Dropped out ({n})"
+stayed = "Stayed ({n})"
 
 # ---- Action labels (for automatic recommendations) --------------------------
 
@@ -236,6 +228,42 @@ moderate = "a bit"
 large = "clearly"
 
 [compare.sentence]
-worse = "In **{name}**, #{a} is {how} worse off than #{b}."
-better = "In **{name}**, #{a} is {how} better off than #{b}."
+worse = "In **{name}**, this student is {how} worse off than the other student."
+better = "In **{name}**, this student is {how} better off than the other student."
 same = "In **{name}**, both are about the same."
+
+# ---- Tab "How sure is the model?" (app/tab_reliability.py) ---------------------
+
+[student.reliability]
+# The 885 test students stand in for the new students: the model never saw them, and their real outcome is known.
+intro = "The model is not always right. Here you can see how often its risk levels came true for students it had never seen before."
+band_title = "All students at this risk level"
+band = "Of 100 students rated **{risk}**, **{dropped}** dropped out and **{stayed}** stayed."
+group_title = "Students like this one"
+group = "This student's {risk} comes mainly from **{area}**. Of 100 students like this, **{dropped}** dropped out."
+gap = 10                    # percentage points: from this gap to the whole risk level on, the group gets its own warning
+same = "The model is about as reliable for students like this as for {risk} students overall."
+less_sure = "The model is **less sure** here: {more_fewer} students like this dropped out than {risk} students overall ({dropped} instead of {band} of 100)."
+more_sure = "The model is **more sure** here: {more_fewer} students like this dropped out than {risk} students overall ({dropped} instead of {band} of 100)."
+different = "For students like this, {more_fewer} dropped out than for {risk} students overall ({dropped} instead of {band} of 100)."
+more = "more"
+fewer = "fewer"
+too_small = "There are too few students like this one to say how reliable the model is for them."
+question = "Is this difference enough to trust the model for this student?"
+intro_high = "A similar student the model also rated **High risk**, but who **stayed**. The model was wrong about them."
+intro_low = "A similar student the model also rated **Low risk**, but who **dropped out**. The model was wrong about them."
+intro_medium = "A similar student at **Medium risk** who **stayed**."
+this_card = "This student"
+other_card = "Student from the test data"
+outcome = "Real outcome: **{outcome}**"
+dropped = "Dropped out"
+stayed = "Stayed"
+another = "Show another similar student"
+position = "Similar student {k} of {n}"
+summary_same = "The model saw both students almost the same way, but it was wrong about the other student."
+summary_same_medium = "The model saw both students almost the same way, and the other student stayed."
+summary_diff = "The model saw the two students mostly the same way. They differ most in {areas}."
+caution = "The model gave both students the same risk level, so the differences below did not decide how things went for the other student. That came from something the model cannot see, for example how their first semester went."
+none = "There is no similar student with a different outcome to compare with."
+look_closer = "Look closer at"
+show_chart = "Show comparison chart"
