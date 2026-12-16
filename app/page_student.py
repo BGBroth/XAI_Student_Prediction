@@ -4,10 +4,11 @@ import pandas as pd
 import streamlit as st
 
 import charts
+import tab_reliability
 import ui
 from core import ACTIONABLE, COALITIONS, FIRST_CHOICE, HIDDEN
 from wording import (TEXT, advisor_brief, area_label, area_sentence, best_case, card_explanation,
-                     compare_sentence, contrast_badge, feature_sentence, impact_badge, label,
+                     feature_sentence, impact_badge, label,
                      meeting_notes, progress_sentence, recourse_sentence, risk_label, sem1_summary,
                      traverse_sentence, value)
 
@@ -54,7 +55,7 @@ def show(adv, i, level, area=None):
     with nxt:
         show_next(adv, new_row, changed, cur_risk['score'], detailed, base_grid if not changed else None)
     with compare:
-        show_compare(adv, row, i, detailed)
+        tab_reliability.show(adv, row, i, detailed)
 
 
 def profile(row, risk):
@@ -292,62 +293,3 @@ def show_next(adv, row, changed, base_score, detailed, cached_grid=None):
     # Full 48-cell goal map behind progressive disclosure
     with st.expander(N['show_grid'].format(rows=len(grades), cols=len(grid['approved'])), expanded=detailed):
         ui.plot(charts.goal_map(grid, peers))
-
-
-# ---- Compare ------------------------------------------------------------------------
-
-def show_compare(adv, row, i, detailed):
-    """Contrastive CIU: in which areas is this student better / worse off than another student?"""
-    C = T['compare']
-    st.write(C['intro'])
-    left, right = st.columns([1, 2])
-    level = left.segmented_control(C['group'], charts.RISKS, default='low', format_func=risk_label, key=f'cmp_level_{i}')
-    if not level:
-        return
-    raw = adv.raw_test_1b
-    j = right.selectbox(C['student'], list(adv.similar_students(row, level)), key=f'cmp_{i}_{level}',
-                        format_func=lambda j: C['option'].format(
-                            id=j, course=value('Course', raw.at[j, 'Course']), age=raw.at[j, 'Age at enrollment'],
-                            grade=raw.at[j, 'Admission grade']))
-    st.caption(C['sorted'])
-    other = adv.student(j)
-
-    a, b = st.columns(2)
-    with a:
-        ui.risk_card(adv.risk(adv.score(row)), C['card'].format(id=i), key='cmp_a')
-    with b:
-        other_risk = adv.risk(adv.score(other))
-        ui.risk_card(other_risk, C['card'].format(id=j), key='cmp_b')
-        ui.link_button(C['open'].format(id=j), risk=other_risk['level'], student=j)
-
-    comp = adv.compare(row, other)
-    st.markdown(C['summary'].format(a=i, b=j, area=area_label(comp.area[comp.contrast.abs().idxmax()])))
-    m = max(0.1, comp.contrast.abs().max() * 1.15)      # one scale for the areas and the drill-down
-    contrast_block([area_label(x) for x in comp.area], comp.contrast, i, j, m, detailed)
-
-    open_areas = [x for x in comp.area if x not in HIDDEN]
-    area = st.pills(C['look_closer'], open_areas, format_func=area_label, key=f'cmp_area_{i}_{j}')
-    if area:
-        feats = adv.compare(row, other, area)
-        contrast_block([f'{label(f)} ({value(f, row[f])} vs {value(f, other[f])})' for f in feats.raw_feature],
-                       feats.contrast, i, j, m, detailed)
-
-
-def contrast_block(names, contrast, a, b, m, detailed):
-    """Colour-coded contrast cards plus progressive-disclosure chart (biggest difference first)."""
-    cards = []
-    for k in contrast.abs().sort_values(ascending=False).index:
-        badge, tone = contrast_badge(contrast[k])
-        cards.append({
-            'title': names[k],
-            'badge': badge,
-            'tone': tone,
-            'body': compare_sentence(names[k], contrast[k], a, b),
-        })
-    if detailed:
-        ui.plot(charts.contrast(names, contrast, b, m))
-        ui.factor_cards(cards)
-    else:
-        ui.factor_cards(cards)
-        with st.expander(T['compare']['show_chart'], expanded=False):
-            ui.plot(charts.contrast(names, contrast, b, m))

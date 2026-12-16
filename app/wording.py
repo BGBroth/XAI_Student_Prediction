@@ -121,14 +121,59 @@ def best_case(cu, best_risk_level, current_risk_level, ci=1.0):
     return t['same' if best_risk_level == current_risk_level else 'text'].format(level=risk_label(best_risk_level))
 
 
-def compare_sentence(name, contrast, a, b):
-    """Contrastive CIU of student a vs b in one area or feature (name already readable), e.g.
-    'In Money, #29 is clearly worse off than #22.'"""
+def compare_sentence(name, contrast):
+    """Contrastive CIU of this student vs the other student in one area or feature (name already
+    readable), e.g. 'In Money, this student is clearly worse off than the other student.'"""
     size = level(contrast, _TH['contrast'], ['same', 'moderate', 'large'])
     if size == 'same':
         return TEXT['compare']['sentence']['same'].format(name=name)
     direction = 'better' if contrast > 0 else 'worse'
-    return TEXT['compare']['sentence'][direction].format(name=name, a=a, b=b, how=TEXT['compare']['how'][size])
+    return TEXT['compare']['sentence'][direction].format(name=name, how=TEXT['compare']['how'][size])
+
+
+# ---- How sure is the model? ------------------------------------------------------
+
+_R = TEXT['student']['reliability']
+
+
+def out_of_100(rate):
+    """Dropout rate as whole students out of 100."""
+    return int(round(rate * 100))
+
+
+def band_sentence(risk_level, dropout_rate):
+    """'Of 100 students rated High risk, 83 dropped out and 17 stayed.'"""
+    dropped = out_of_100(dropout_rate)
+    return _R['band'].format(risk=risk_label(risk_level), dropped=dropped, stayed=100 - dropped)
+
+
+def group_sentences(rel, risk_level, band_rate):
+    """How reliable the model is for students like this one (core.Advisor.group_reliability).
+    Returns (sentence, verdict, tone), tone = 'warning' (less sure), 'info' (more sure or just
+    different, for medium risk) or 'calm' (about as reliable as for the whole band)."""
+    if rel is None:
+        return None, _R['too_small'], 'calm'
+    risk = risk_label(risk_level).lower()
+    group, band = out_of_100(rel['dropout_rate']), out_of_100(band_rate)
+    sentence = _R['group'].format(risk=risk, area=area_label(rel['driver']), dropped=group)
+    gap = group - band
+    if abs(gap) < _R['gap']:
+        return sentence, _R['same'].format(risk=risk), 'calm'
+    words = dict(risk=risk, dropped=group, band=band, more_fewer=_R['more' if gap > 0 else 'fewer'])
+    if risk_level == 'medium':                    # medium risk predicts neither outcome: just say how it differs
+        return sentence, _R['different'].format(**words), 'info'
+    # high risk warns of dropping out: fewer dropouts = less sure. Low risk: more dropouts = less sure.
+    less_sure = (gap < 0) == (risk_level == 'high')
+    return sentence, _R['less_sure' if less_sure else 'more_sure'].format(**words), 'warning' if less_sure else 'info'
+
+
+def mistake_summary(comp, risk_level):
+    """One line on how alike the model saw this student and the other student (core.Advisor.compare)."""
+    big = comp.loc[comp.contrast.abs() >= _TH['contrast'][0]]
+    if big.empty:
+        return _R['summary_same_medium' if risk_level == 'medium' else 'summary_same']
+    top = big.reindex(big.contrast.abs().sort_values(ascending=False).index).area.head(2)
+    return _R['summary_diff'].format(areas=join_list([f'**{area_label(a)}**' for a in top]))
 
 
 # ---- Plain-language advisor summaries ------------------------------------------
