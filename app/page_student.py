@@ -1,5 +1,5 @@
-"""One student: profile, Advisor Brief, why this risk (CIU), what can help (what-if / counterfactuals)
-and the next semester (plain-English targets + simulator + goal map)."""
+"""One student: profile, Advisor Brief, why this risk (CIU), what can help (enrollment support +
+1st-semester study plan) and how sure the model is."""
 import pandas as pd
 import streamlit as st
 
@@ -47,14 +47,17 @@ def show(adv, i, level, area=None):
     base_targets = adv.sem1_targets(base_grid)
     show_brief(i, row, cur_risk, coal, rec, base_targets)
 
-    why, help_, nxt, compare = st.tabs([T['tabs'][k] for k in ('why', 'help', 'next', 'compare')])
+    why, help_, reliability = st.tabs([T['tabs'][k] for k in ('why', 'help', 'compare')])
     with why:
         show_why(adv, row, i, coal, detailed, chart_style)
     with help_:
-        new_row, changed = show_help(adv, row, i, cur_risk, rec, detailed, chart_style)
-    with nxt:
-        show_next(adv, new_row, changed, cur_risk['score'], detailed, base_grid if not changed else None)
-    with compare:
+        with st.container(border=True):
+            st.subheader(T['help']['enrollment_title'])
+            new_row, changed = show_help(adv, row, i, cur_risk, rec, detailed, chart_style)
+        with st.container(border=True):
+            st.subheader(T['next']['title'])
+            show_next(adv, new_row, changed, cur_risk['score'], detailed, base_grid if not changed else None)
+    with reliability:
         tab_reliability.show(adv, row, i, detailed)
 
 
@@ -158,10 +161,10 @@ def show_why(adv, row, i, coal, detailed, chart_style):
         ui.plot(charts.traverse(tr, label(feature), feature in adv.ciu.category_mapping))
 
 
-# ---- What can help? ---------------------------------------------------------------
+# ---- What can help? (1. Support before semester 1) --------------------------------
 
 def show_help(adv, row, i, cur_risk, rec, detailed, chart_style):
-    """Switch what the advisor can act on and see the new risk. Returns the changed student for the next tab."""
+    """Switch what the advisor can act on and see the new risk. Returns the changed student for section 2."""
     H = T['help']
     tuition_k = f'help_tuition_{i}'
     debt_k = f'help_debt_cleared_{i}'
@@ -251,7 +254,7 @@ def show_help(adv, row, i, cur_risk, rec, detailed, chart_style):
     return new_row, changed
 
 
-# ---- Next semester ------------------------------------------------------------------
+# ---- What can help? (2. 1st-semester study plan) ----------------------------------
 
 def show_next(adv, row, changed, base_score, detailed, cached_grid=None):
     N = T['next']
@@ -268,9 +271,10 @@ def show_next(adv, row, changed, base_score, detailed, cached_grid=None):
     cur_level = adv.risk(adv.score(row))['level']
 
     # Plain-English study targets + real peer precedent
-    with st.container(border=True):
-        for line in sem1_summary(targets, peers, cur_level):
-            st.markdown(line)
+    for line in sem1_summary(targets, peers, cur_level):
+        st.markdown(line)
+
+    st.divider()
 
     # Interactive 1st-semester plan simulator (no heatmap reading needed)
     enrolled = int(grid['enrolled'])
@@ -278,18 +282,17 @@ def show_next(adv, row, changed, base_score, detailed, cached_grid=None):
     default_passed = int(round(min(peers['approved'], enrolled))) if peers['n'] else max(1, enrolled - 1)
     default_grade = float(grades[abs(grades - peers['grade']).argmin()]) if (peers['n'] and peers['grade'] == peers['grade']) else float(grades[len(grades) // 2])
 
-    with st.container(border=True):
-        st.markdown(f'**{N["sim_title"]}**')
-        c1, c2 = st.columns(2)
-        passed = c1.slider(N['sim_subjects'].format(enrolled=enrolled), min_value=1, max_value=enrolled,
-                           value=max(1, min(enrolled, default_passed)), key=f'sim_passed_{row.name}_{changed}')
-        grade = c2.select_slider(N['sim_grade'], options=[float(g) for g in grades],
-                                 value=default_grade, format_func=lambda g: f'{g:.1f}',
-                                 key=f'sim_grade_{row.name}_{changed}')
-        plan_risk = adv.sem1_check(row, passed, grade, enrolled=enrolled)
-        ui.risk_card(plan_risk, N['sim_result'], key='sem1_sim')
-        ui.plot(charts.risk_meter(base_score, plan_risk['score'], after_label=TEXT['charts']['meter_plan']))
+    st.markdown(f'**{N["sim_title"]}**')
+    c1, c2 = st.columns(2)
+    passed = c1.slider(N['sim_subjects'].format(enrolled=enrolled), min_value=1, max_value=enrolled,
+                       value=max(1, min(enrolled, default_passed)), key=f'sim_passed_{row.name}_{changed}')
+    grade = c2.select_slider(N['sim_grade'], options=[float(g) for g in grades],
+                             value=default_grade, format_func=lambda g: f'{g:.1f}',
+                             key=f'sim_grade_{row.name}_{changed}')
+    plan_risk = adv.sem1_check(row, passed, grade, enrolled=enrolled)
+    ui.risk_card(plan_risk, N['sim_result'], key='sem1_sim')
+    ui.plot(charts.risk_meter(base_score, plan_risk['score'], after_label=TEXT['charts']['meter_plan']))
 
-    # Full 48-cell goal map behind progressive disclosure
+    # Full grade table behind progressive disclosure
     with st.expander(N['show_grid'].format(rows=len(grades), cols=len(grid['approved'])), expanded=detailed):
         ui.plot(charts.goal_map(grid, peers))

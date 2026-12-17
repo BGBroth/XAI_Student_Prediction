@@ -43,8 +43,10 @@ def show(adv, level, area=None):
     if not area:   # with one area picked, this column would be the same for everyone
         table[T['by_strength'] if level == 'low' else T['by_problem']] = [
             area_label(a) if a != T['none'] else a for a in areas[group.index]]
-    picked = st.dataframe(table, hide_index=True, on_select='rerun', selection_mode='single-row',
+    picked = st.dataframe(table, hide_index=True, on_select='rerun', selection_mode='single-cell',
+                          key=f'students_{level}_{area}',
                           column_config={c['student']: st.column_config.NumberColumn(format='#%d')})
-    if picked.selection.rows:
-        ui.go(risk=level, area=area, student=int(group.index[picked.selection.rows[0]]))
+    if picked.selection.cells:
+        row_idx = picked.selection.cells[0][0]
+        ui.go(risk=level, area=area, student=int(group.index[row_idx]))
         st.rerun()

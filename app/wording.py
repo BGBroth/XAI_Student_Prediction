@@ -214,9 +214,9 @@ def recourse_sentence(rec):
         best = rec['best_overall']
         return (f'None of these four support options alone move the student out of **{risk_label(cur)}**. '
                 f'However, **{action_phrase(best["actions"])}** improves the outlook most — combine this with '
-                f'1st-semester study support (see **Next semester**).')
+                f'a 1st-semester study plan below.')
     return (f'Changing these enrollment options barely shifts the outlook — this student remains at '
-            f'**{risk_label(cur)}**. Focus on 1st-semester study support (see **Next semester**).')
+            f'**{risk_label(cur)}**. Focus on the 1st-semester study plan below.')
 
 
 def progress_sentence(before_risk, after_risk):

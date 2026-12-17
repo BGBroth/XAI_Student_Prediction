@@ -53,7 +53,6 @@ notes_toggle = "Copyable meeting notes"
 [student.tabs]
 why = "Why this risk?"
 help = "What can help?"
-next = "Next semester"
 compare = "How sure is the model?"
 
 [student.why]
@@ -62,6 +61,7 @@ see_feature = "How does the outlook change with"
 hidden = "Personal details are not shown one by one."
 
 [student.help]
+enrollment_title = "1. Support before semester 1"
 intro = "Switch on the support options the university can provide and see how the outlook changes."
 now = "Now"
 after = "With these changes"
@@ -75,8 +75,9 @@ reset_switches = "Reset to current"
 rec_title = "Recommended action"
 
 [student.next]
+title = "2. 1st-semester study plan"
 intro = "What 1st-semester results does this student need to lower their dropout risk?"
-with_changes = "Includes the support changes selected in **What can help?**"
+with_changes = "Includes the support changes selected above."
 unavailable = "There is no 1st-semester data for this course, so no target can be calculated."
 sim_title = "Test a 1st-semester study plan"
 sim_subjects = "Subjects passed (out of {enrolled})"

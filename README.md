@@ -56,13 +56,12 @@ For every area: how much it can change the outlook (importance) and how favourab
 situation is (utility). Advisors can open an area to see its features and follow one feature across all its values.
 
 **Pages:** New Students (three risk groups) → one risk group, grouped by each student's main problem
-(the area that holds them back most; main strength for low risk) → one student with four tabs:
+(the area that holds them back most; main strength for low risk) → one student with three tabs:
 
 | Tab | What it shows |
 |---|---|
 | Why this risk? | CIU per area, first what the advisor can work on, then the background; drill-down and traversal |
-| What can help? | switches for tuition, debt, scholarship and first-choice course, with the new risk |
-| Next semester | goal map from the Stage 2 model, with similar students who stayed |
+| What can help? | switches for tuition, debt, scholarship and first-choice course (with automatic recommendation), followed by the 1st-semester study plan, simulator and goal map from the Stage 2 model |
 | How sure is the model? | how often the risk level came true (out of 100 test students), for the whole risk level and for students with the same main driver; then contrastive CIU against the most similar test student whose real outcome went the other way, shown anonymously |
 
 ## Project structure
